@@ -1,0 +1,2103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CSCI 2041 — Interactive Study Tool</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+          },
+          colors: {
+            brand: {
+              50: '#f0f9ff',
+              100: '#e0f2fe',
+              200: '#bae6fd',
+              300: '#7dd3fc',
+              400: '#38bdf8',
+              500: '#0ea5e9',
+              600: '#0284c7',
+              700: '#0369a1',
+              800: '#075985',
+              900: '#0c4a6e',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    html, body {
+      font-family: 'Inter', system-ui, sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+      overflow-x: hidden;
+    }
+    .duo-btn {
+      transition: transform 0.08s ease, box-shadow 0.08s ease, background-color 0.15s ease;
+    }
+    .duo-btn:active:not(:disabled) {
+      transform: translateY(2px);
+    }
+    .node-shadow-unlocked {
+      box-shadow: 0 6px 0 #0369a1, 0 10px 20px rgba(2, 132, 199, 0.22);
+    }
+    .node-shadow-completed {
+      box-shadow: 0 6px 0 #047857, 0 10px 20px rgba(5, 150, 105, 0.22);
+    }
+    .node-shadow-locked {
+      box-shadow: 0 6px 0 #cbd5e1;
+    }
+    .node-btn:active:not(:disabled) {
+      transform: translateY(4px);
+    }
+    .node-btn.unlocked:active:not(:disabled) {
+      box-shadow: 0 2px 0 #0369a1;
+    }
+    .node-btn.completed:active:not(:disabled) {
+      box-shadow: 0 2px 0 #047857;
+    }
+    /* Custom scrollbar for notes */
+    .notes-scroll::-webkit-scrollbar {
+      width: 8px;
+    }
+    .notes-scroll::-webkit-scrollbar-track {
+      background: #f1f5f9;
+      border-radius: 9999px;
+    }
+    .notes-scroll::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    .notes-scroll::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+    .prose-study h3 {
+      font-size: 1.125rem;
+      font-weight: 700;
+      color: #0369a1;
+      margin-top: 1.25rem;
+      margin-bottom: 0.5rem;
+    }
+    .prose-study h4 {
+      font-size: 0.95rem;
+      font-weight: 700;
+      color: #0f172a;
+      margin-top: 1rem;
+      margin-bottom: 0.35rem;
+    }
+    .prose-study p {
+      font-size: 0.935rem;
+      line-height: 1.65;
+      color: #334155;
+      margin-bottom: 0.65rem;
+    }
+    .prose-study ul {
+      list-style-type: disc;
+      padding-left: 1.35rem;
+      margin-bottom: 0.75rem;
+      color: #334155;
+      font-size: 0.925rem;
+      line-height: 1.6;
+    }
+    .prose-study li {
+      margin-bottom: 0.3rem;
+    }
+    .prose-study code:not(pre code) {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.82rem;
+      background-color: #e0f2fe;
+      color: #0369a1;
+      padding: 0.1rem 0.35rem;
+      border-radius: 0.3rem;
+      font-weight: 500;
+    }
+    .prose-study pre {
+      background-color: #0f172a;
+      color: #f8fafc;
+      padding: 0.875rem 1rem;
+      border-radius: 0.75rem;
+      overflow-x: auto;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.8rem;
+      line-height: 1.55;
+      margin: 0.75rem 0 1rem;
+      border: 1px solid #1e293b;
+    }
+    .prose-study table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 0.75rem 0 1rem;
+      font-size: 0.86rem;
+    }
+    .prose-study th {
+      background-color: #f0f9ff;
+      color: #0c4a6e;
+      font-weight: 700;
+      text-align: left;
+      padding: 0.55rem 0.7rem;
+      border: 1px solid #bae6fd;
+    }
+    .prose-study td {
+      padding: 0.5rem 0.7rem;
+      border: 1px solid #e2e8f0;
+      color: #334155;
+      vertical-align: top;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Top Navigation & Gamification Bar -->
+  <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200">
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+      <!-- Brand -->
+      <div class="flex items-center gap-2.5 shrink-0">
+        <div class="w-9 h-9 rounded-xl bg-brand-600 flex items-center justify-center shadow-sm">
+          <svg class="w-5 h-5 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="16 18 22 12 16 6"></polyline>
+            <polyline points="8 6 2 12 8 18"></polyline>
+          </svg>
+        </div>
+        <div class="leading-tight">
+          <div class="font-extrabold text-slate-900 tracking-tight text-sm sm:text-base">CSCI 2041</div>
+          <div class="text-[11px] font-medium text-brand-700 hidden sm:block">OCaml &amp; Lisp Interpreter</div>
+        </div>
+      </div>
+
+      <!-- Nav Tabs -->
+      <nav class="hidden md:flex items-center gap-1 bg-slate-100 p-1 rounded-xl border border-slate-200" aria-label="Primary">
+        <button data-tab="tree" class="nav-tab px-3.5 py-1.5 rounded-lg text-sm font-semibold transition flex items-center gap-1.5 bg-white text-brand-700 shadow-sm">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="5" r="3"></circle>
+            <circle cx="6" cy="19" r="3"></circle>
+            <circle cx="18" cy="19" r="3"></circle>
+            <path d="M12 8v4l-4.5 4.5M12 12l4.5 4.5"></path>
+          </svg>
+          Skill Tree
+        </button>
+        <button data-tab="videos" class="nav-tab px-3.5 py-1.5 rounded-lg text-sm font-semibold transition flex items-center gap-1.5 text-slate-600 hover:text-slate-900">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="5 3 19 12 5 21 5 3"></polygon>
+          </svg>
+          Video Hub
+        </button>
+        <button data-tab="mistakes" class="nav-tab px-3.5 py-1.5 rounded-lg text-sm font-semibold transition flex items-center gap-1.5 text-slate-600 hover:text-slate-900">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
+            <line x1="12" y1="9" x2="12" y2="13"></line>
+            <line x1="12" y1="17" x2="12.01" y2="17"></line>
+          </svg>
+          Mistake Log
+          <span id="mistake-badge-desktop" class="ml-0.5 text-[11px] font-bold px-1.5 py-0.5 rounded-full bg-rose-100 text-rose-700 hidden">0</span>
+        </button>
+      </nav>
+
+      <!-- Gamification Stats -->
+      <div class="flex items-center gap-2 sm:gap-3">
+        <!-- XP -->
+        <div class="flex items-center gap-1 px-2.5 py-1 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs sm:text-sm font-bold" title="Total XP">
+          <svg class="w-4 h-4 text-amber-500" viewBox="0 0 24 24" fill="currentColor">
+            <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
+          </svg>
+          <span id="stat-xp">0</span>
+        </div>
+        <!-- Streak -->
+        <div class="flex items-center gap-1 px-2.5 py-1 rounded-xl bg-orange-50 border border-orange-200 text-orange-800 text-xs sm:text-sm font-bold" title="Daily Streak">
+          <svg class="w-4 h-4 text-orange-500" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M12 2c.5 3.5-1.5 5.5-1.5 8 0 1.4 1 2.5 2.5 2.5 2 0 3.2-1.8 2.5-4.5 2.3 1.8 3.5 4.3 3.5 6.8a7 7 0 1 1-14 0C5 10.2 8.2 6.2 12 2z"></path>
+          </svg>
+          <span id="stat-streak">1</span>
+        </div>
+        <!-- Hearts -->
+        <button id="hearts-btn" class="flex items-center gap-1 px-2.5 py-1 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs sm:text-sm font-bold hover:bg-rose-100 transition" title="Hearts (click to refill)">
+          <svg class="w-4 h-4 text-rose-500" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path>
+          </svg>
+          <span id="stat-hearts">5</span>
+        </button>
+        <!-- Reset -->
+        <button id="reset-btn" class="p-1.5 sm:px-2.5 sm:py-1 rounded-xl bg-slate-100 border border-slate-200 text-slate-600 hover:bg-slate-200 hover:text-slate-900 text-xs font-semibold transition flex items-center gap-1" title="Reset Progress">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="23 4 23 10 17 10"></polyline>
+            <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>
+          </svg>
+          <span class="hidden sm:inline">Reset</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Mobile Nav -->
+    <div class="flex md:hidden border-t border-slate-200 bg-slate-50 px-3 py-1.5 gap-1.5 justify-around">
+      <button data-tab="tree" class="nav-tab flex-1 py-1.5 rounded-lg text-xs font-semibold transition flex items-center justify-center gap-1 bg-white text-brand-700 shadow-sm">
+        Skill Tree
+      </button>
+      <button data-tab="videos" class="nav-tab flex-1 py-1.5 rounded-lg text-xs font-semibold transition flex items-center justify-center gap-1 text-slate-600">
+        Video Hub
+      </button>
+      <button data-tab="mistakes" class="nav-tab flex-1 py-1.5 rounded-lg text-xs font-semibold transition flex items-center justify-center gap-1 text-slate-600">
+        Mistakes
+        <span id="mistake-badge-mobile" class="ml-0.5 text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-rose-100 text-rose-700 hidden">0</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8">
+
+    <!-- Toast Notification -->
+    <div id="toast" class="fixed bottom-5 right-5 z-50 hidden bg-slate-900 text-white text-sm font-medium px-4 py-2.5 rounded-xl shadow-lg border border-slate-700 flex items-center gap-2"></div>
+
+    <!-- VIEW 1: SKILL TREE -->
+    <section id="view-tree" class="space-y-6">
+      <!-- Progress Summary Banner -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <span class="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-brand-700 bg-brand-50 border border-brand-200 px-2.5 py-1 rounded-full mb-2">
+            Cumulative Open-Notes Final
+          </span>
+          <h1 class="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight">CSCI 2041 Learning Path</h1>
+          <p class="text-sm text-slate-600 mt-1">Read each module&apos;s notes, then pass the 10-question quiz (7/10+) to unlock the next unit.</p>
+        </div>
+        <div class="w-full sm:w-56 shrink-0">
+          <div class="flex justify-between text-xs font-bold text-slate-700 mb-1.5">
+            <span>Course Mastery</span>
+            <span id="overall-progress-label">0 / 7 Units</span>
+          </div>
+          <div class="w-full h-3 bg-slate-100 rounded-full overflow-hidden border border-slate-200">
+            <div id="overall-progress-bar" class="h-full bg-brand-500 rounded-full transition-all duration-300" style="width: 0%;"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Winding Skill Tree Container -->
+      <div class="relative bg-white rounded-2xl border border-slate-200 shadow-sm px-4 py-8 sm:py-12 overflow-hidden">
+        <!-- Subtle background grid -->
+        <div class="absolute inset-0 opacity-40 pointer-events-none" style="background-image: radial-gradient(#bae6fd 1px, transparent 1px); background-size: 24px 24px;"></div>
+        <div id="skill-tree-path" class="relative max-w-md mx-auto flex flex-col items-center"></div>
+      </div>
+    </section>
+
+    <!-- VIEW 2: VIDEO HUB -->
+    <section id="view-videos" class="hidden space-y-6">
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-sm">
+        <div class="flex items-start gap-3">
+          <div class="w-10 h-10 rounded-xl bg-brand-100 text-brand-700 flex items-center justify-center shrink-0">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polygon points="5 3 19 12 5 21 5 3"></polygon>
+            </svg>
+          </div>
+          <div>
+            <h2 class="text-xl font-extrabold text-slate-900">Video Hub</h2>
+            <p class="text-sm text-slate-600 mt-1">
+              Curated, verified YouTube videos mapped directly to your CSCI 2041 study modules. Filter by module below or click <strong>Watch Video</strong> to open any lecture in a new tab.
+            </p>
+          </div>
+        </div>
+        <!-- Module Filter Pills -->
+        <div id="video-filter-pills" class="flex flex-wrap gap-2 mt-4 pt-4 border-t border-slate-100"></div>
+      </div>
+      <div id="video-hub-grid" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+    </section>
+
+    <!-- VIEW 3: MISTAKE LOG -->
+    <section id="view-mistakes" class="hidden space-y-6">
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h2 class="text-xl font-extrabold text-slate-900">Mistake Log</h2>
+          <p class="text-sm text-slate-600 mt-1">Every question you miss during a quiz is saved here with your answer, the correct answer, and the conceptual explanation.</p>
+        </div>
+        <button id="clear-mistakes-btn" class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-200 text-slate-700 text-sm font-semibold transition shrink-0">
+          Clear All Mistakes
+        </button>
+      </div>
+      <div id="mistake-log-list" class="space-y-4"></div>
+    </section>
+
+  </main>
+
+  <!-- Module Study & Quiz Modal -->
+  <div id="module-modal" class="fixed inset-0 z-40 hidden bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4">
+    <div class="bg-white w-full max-w-3xl rounded-2xl shadow-2xl border border-slate-200 flex flex-col max-h-[94vh] overflow-hidden">
+      <!-- Modal Header -->
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between gap-3 bg-brand-50/70">
+        <div class="min-w-0">
+          <div id="modal-module-badge" class="text-xs font-bold uppercase tracking-wider text-brand-700">Module 1</div>
+          <h2 id="modal-module-title" class="text-base sm:text-lg font-extrabold text-slate-900 truncate">Title</h2>
+        </div>
+        <button id="close-modal-btn" class="p-2 rounded-xl text-slate-500 hover:text-slate-900 hover:bg-white transition shrink-0" aria-label="Close modal">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+
+      <!-- Modal Sub-tabs -->
+      <div class="px-5 pt-3 border-b border-slate-200 flex items-center gap-2 bg-white">
+        <button id="modal-tab-notes" class="px-4 py-2 text-sm font-bold border-b-2 border-brand-600 text-brand-700 flex items-center gap-1.5 transition">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path>
+            <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path>
+          </svg>
+          Study Notes
+        </button>
+        <button id="modal-tab-quiz" class="px-4 py-2 text-sm font-bold border-b-2 border-transparent text-slate-500 hover:text-slate-800 flex items-center gap-1.5 transition">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="10"></circle>
+            <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path>
+            <line x1="12" y1="17" x2="12.01" y2="17"></line>
+          </svg>
+          Quiz (10 MCQs)
+        </button>
+      </div>
+
+      <!-- Notes Panel -->
+      <div id="panel-notes" class="p-5 sm:p-6 max-h-[75vh] overflow-y-auto notes-scroll prose-study flex-1"></div>
+
+      <!-- Quiz Panel -->
+      <div id="panel-quiz" class="hidden p-5 sm:p-6 max-h-[75vh] overflow-y-auto notes-scroll flex-1"></div>
+    </div>
+  </div>
+
+  <!-- Hearts Refill / Confirmation Modal -->
+  <div id="hearts-modal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-sm w-full p-6 text-center space-y-4">
+      <div class="w-14 h-14 mx-auto rounded-2xl bg-rose-50 border border-rose-200 flex items-center justify-center">
+        <svg class="w-7 h-7 text-rose-500" viewBox="0 0 24 24" fill="currentColor">
+          <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path>
+        </svg>
+      </div>
+      <h3 class="text-lg font-extrabold text-slate-900">Refill Hearts</h3>
+      <p class="text-sm text-slate-600">You currently have <strong id="hearts-modal-count">5</strong> / 5 hearts. Refill to continue practicing any quiz without interruption.</p>
+      <div class="flex gap-2.5 pt-1">
+        <button id="hearts-close-btn" class="flex-1 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-bold transition">Close</button>
+        <button id="hearts-refill-btn" class="duo-btn flex-1 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-bold transition">Refill to 5</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Reset Confirmation Modal -->
+  <div id="reset-modal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-sm w-full p-6 text-center space-y-4">
+      <div class="w-14 h-14 mx-auto rounded-2xl bg-amber-50 border border-amber-200 flex items-center justify-center">
+        <svg class="w-7 h-7 text-amber-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
+          <line x1="12" y1="9" x2="12" y2="13"></line>
+          <line x1="12" y1="17" x2="12.01" y2="17"></line>
+        </svg>
+      </div>
+      <h3 class="text-lg font-extrabold text-slate-900">Reset All Progress?</h3>
+      <p class="text-sm text-slate-600">This will clear your XP, unlocked modules, quiz scores, hearts, and mistake log from this browser.</p>
+      <div class="flex gap-2.5 pt-1">
+        <button id="reset-cancel-btn" class="flex-1 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-bold transition">Cancel</button>
+        <button id="reset-confirm-btn" class="duo-btn flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-bold transition">Reset</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // STUDY DATA: Strictly grounded in CSCI2041_Final_Study_Guide.md & p1–p6.md
+    // =========================================================================
+    const VIDEO_HUB = [
+      // Module 1
+      {
+        moduleId: 1,
+        moduleLabel: "Module 1",
+        title: "Pattern Matching | OCaml Programming | Chapter 3 Video 7",
+        channel: "Michael Ryan Clarkson",
+        duration: "10:31",
+        topic: "Pattern matching with lists, records, and tuples",
+        url: "https://www.youtube.com/watch?v=AkrlDpHN_zE"
+      },
+      {
+        moduleId: 1,
+        moduleLabel: "Module 1",
+        title: "Pattern Matching with Lists | OCaml Programming | Chapter 3 Video 8",
+        channel: "Michael Ryan Clarkson",
+        duration: "9:42",
+        topic: "List pattern matching & operators",
+        url: "https://www.youtube.com/watch?v=sO9wxUxajS4"
+      },
+      {
+        moduleId: 1,
+        moduleLabel: "Module 1",
+        title: "Recursive Parameterized Variants | OCaml Programming | Chapter 3 Video 19",
+        channel: "Michael Ryan Clarkson",
+        duration: "7:05",
+        topic: "Algebraic data types, recursive & parameterized variants",
+        url: "https://www.youtube.com/watch?v=gDh217oAfnY"
+      },
+      {
+        moduleId: 1,
+        moduleLabel: "Module 1",
+        title: "OCAML Tutorial 13/33: A Word on Recursion and Recursive Functions",
+        channel: "Noureddin Sadawi",
+        duration: "8:50",
+        topic: "Recursion basics in OCaml",
+        url: "https://www.youtube.com/watch?v=C8fovNjjXqU"
+      },
+      // Module 2
+      {
+        moduleId: 2,
+        moduleLabel: "Module 2",
+        title: "Tail Recursion Explained - Computerphile",
+        channel: "Computerphile",
+        duration: "16:05",
+        topic: "Tail recursion, accumulators, O(1) stack frames",
+        url: "https://www.youtube.com/watch?v=_JtPhF8MshA"
+      },
+      {
+        moduleId: 2,
+        moduleLabel: "Module 2",
+        title: "Curried Functions - Computerphile",
+        channel: "Computerphile",
+        duration: "10:17",
+        topic: "Currying & partial application",
+        url: "https://www.youtube.com/watch?v=psmu_VAuiag"
+      },
+      {
+        moduleId: 2,
+        moduleLabel: "Module 2",
+        title: "Higher Order Functions",
+        channel: "0612 TV w/ NERDfirst",
+        duration: "13:13",
+        topic: "Functions as values, map/filter/fold concepts",
+        url: "https://www.youtube.com/watch?v=q3oxkDMfhx8"
+      },
+      // Module 4
+      {
+        moduleId: 4,
+        moduleLabel: "Module 4",
+        title: "Lazy Evaluations (screen only)",
+        channel: "Parleys / Venkat Subramaniam",
+        duration: "59:32",
+        topic: "Postponing execution, lazy vs eager evaluation, efficiency",
+        url: "https://www.youtube.com/watch?v=uiaspJ2DIlU"
+      },
+      // Module 5
+      {
+        moduleId: 5,
+        moduleLabel: "Module 5",
+        title: "Creating a Flexible Editor Module in OCaml",
+        channel: "vlogize",
+        duration: "2:18",
+        topic: "OCaml modules, abstract data types, signatures",
+        url: "https://www.youtube.com/watch?v=s8oNNopmrxY"
+      },
+      {
+        moduleId: 5,
+        moduleLabel: "Module 5",
+        title: "Solving Module and Instance Parameter Issues in OCaml Functions",
+        channel: "vlogize",
+        duration: "2:10",
+        topic: "Module signatures & scope in OCaml",
+        url: "https://www.youtube.com/watch?v=jmt06F6psF4"
+      },
+      // Module 6
+      {
+        moduleId: 6,
+        moduleLabel: "Module 6",
+        title: "Functional Data Structures | OCaml Programming | Chapter 5 Video 4",
+        channel: "Michael Ryan Clarkson",
+        duration: "2:52",
+        topic: "Persistent/immutable data structures in OCaml",
+        url: "https://www.youtube.com/watch?v=CLeXXZDkkCI"
+      },
+      {
+        moduleId: 6,
+        moduleLabel: "Module 6",
+        title: "Map ADT: Insert, Find, Remove | OCaml Programming | Chapter 8 Video 1",
+        channel: "Michael Ryan Clarkson",
+        duration: "5:48",
+        topic: "Map ADT, insert/find/remove in OCaml",
+        url: "https://www.youtube.com/watch?v=hr8SmQK8ld8"
+      },
+      {
+        moduleId: 6,
+        moduleLabel: "Module 6",
+        title: "Quick sort in 4 minutes",
+        channel: "Michael Sambol",
+        duration: "4:24",
+        topic: "Quicksort algorithm walkthrough",
+        url: "https://www.youtube.com/watch?v=Hoixgm4-P4M"
+      },
+      {
+        moduleId: 6,
+        moduleLabel: "Module 6",
+        title: "How to solve (almost) any binary tree coding problem",
+        channel: "Inside code",
+        duration: "4:20",
+        topic: "Binary trees & recursive traversal patterns",
+        url: "https://www.youtube.com/watch?v=s2Yyk3qdy3o"
+      },
+      // Module 7
+      {
+        moduleId: 7,
+        moduleLabel: "Module 7",
+        title: "Simple Expressions and Statements - Writing a C interpreter - Part 2",
+        channel: "Jonathan Müller",
+        duration: "1:05:30",
+        topic: "AST nodes, parsing expressions, interpreter evaluation",
+        url: "https://www.youtube.com/watch?v=qy95ZsqkuJs"
+      }
+    ];
+
+    let activeVideoFilter = 'all';
+
+    const MODULES = [
+      {
+        id: 1,
+        shortTitle: "OCaml Core",
+        title: "OCaml Core, Types & Pattern Matching",
+        subtitle: "Bindings, scope, operators, currying, multi-match, printf, equality",
+        searchQueries: [
+          "OCaml bindings let in lexical scope",
+          "OCaml curried functions vs tuple types",
+          "OCaml pattern matching tuples parameter lists",
+          "OCaml Printf.printf format specifiers"
+        ],
+        topicsCovered: [
+          "Immutable bindings, shadowing, lexical scope",
+          "int vs float operators (+ vs +.) and string concatenation (^)",
+          "Reading and writing curried vs tuple function types",
+          "match on 2+ values, parameter patterns, and function",
+          "Printf.printf compile-time type checking and specs",
+          "Structural (=) vs physical (==) equality"
+        ],
+        notes: `
+          <h3>1. Bindings, Scope &amp; Immutability</h3>
+          <p>OCaml is a functional (applicative) language: code consists of expressions that compute values. Everything is <strong>immutable by default</strong>; mutation only happens via <code>ref</code>, arrays, <code>mutable</code> record fields, or <code>Hashtbl</code>.</p>
+          <ul>
+            <li><code>let name = expr</code> <strong>binds</strong> a name to a value (not assignment). Re-binding creates a new binding that <em>shadows</em> the old one.</li>
+            <li><code>let ... in ...</code> creates a local binding visible only inside the expression after <code>in</code>.</li>
+            <li><code>let a = 1 and b = 2 in ...</code> defines simultaneous bindings (neither sees the other).</li>
+            <li><strong>Lexical (static) scope:</strong> a function remembers the bindings that existed <em>where it was defined</em>, not where it is called.</li>
+            <li><code>;;</code> ends a top-level phrase; <code>e1 ; e2</code> sequences two expressions (evaluating <code>e1</code> for side effects, discarding its <code>unit</code> result, and returning <code>e2</code>).</li>
+          </ul>
+          <pre><code>let x = "Mario" ;;
+let show () = print_string x ;;
+let x = "Luigi" ;;
+show () ;;  (* prints Mario — show captured the first x *)</code></pre>
+
+          <h3>2. Basic Types &amp; Operators</h3>
+          <table>
+            <thead>
+              <tr><th>Type</th><th>Literals</th><th>Operators</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><code>int</code></td><td><code>3</code>, <code>-4</code></td><td><code>+ - * / mod</code> (<code>/</code> is integer division)</td></tr>
+              <tr><td><code>float</code></td><td><code>3.0</code>, <code>2.</code></td><td><code>+. -. *. /.</code> (dots required!)</td></tr>
+              <tr><td><code>bool</code></td><td><code>true</code>, <code>false</code></td><td><code>&amp;&amp; || not</code>, <code>= &lt;&gt; &lt; &gt; &lt;= &gt;=</code></td></tr>
+              <tr><td><code>string</code></td><td><code>"hi"</code></td><td><code>^</code> (concat), <code>String.length</code>, <code>s.[i]</code></td></tr>
+              <tr><td><code>char</code></td><td><code>'a'</code>, <code>'\n'</code></td><td><code>Char.code</code>, <code>Char.chr</code>, <code>Char.escaped</code></td></tr>
+              <tr><td><code>unit</code></td><td><code>()</code></td><td>returned by <code>printf</code>, <code>:=</code>, loops</td></tr>
+            </tbody>
+          </table>
+          <p><strong>No automatic conversion:</strong> <code>1 + 2.0</code> and <code>1.0 + 2.0</code> are both type errors. Also, <code>if c then a else b</code> requires both branches to have the exact same type.</p>
+
+          <h3>3. Function Types: Curried vs. Tuple</h3>
+          <ul>
+            <li><code>-&gt;</code> is <strong>right associative</strong>: <code>int -&gt; int -&gt; int</code> means <code>int -&gt; (int -&gt; int)</code>.</li>
+            <li>Every OCaml function takes one argument; multi-argument functions are <strong>curried</strong>.</li>
+            <li>A tuple parameter has <code>*</code> on the left of the arrow: <code>let add' (a, b) = a + b</code> has type <code>int * int -&gt; int</code>.</li>
+            <li>Type variables (<code>'a</code>, <code>'b</code>) indicate polymorphism; the same letter must stand for the same type.</li>
+          </ul>
+          <pre><code>let add a b = a + b           (* int -> int -> int *)
+let add' (a, b) = a + b       (* int * int -> int *)
+let apply f x = f x           (* ('a -> 'b) -> 'a -> 'b *)
+let compose f g x = f (g x)   (* ('a -> 'b) -> ('c -> 'a) -> 'c -> 'b *)</code></pre>
+
+          <h3>4. Pattern Matching, Multi-Match &amp; Parameter Patterns</h3>
+          <p>Patterns are tested <strong>top to bottom</strong>; the first match wins. Always wrap a nested <code>match</code> inside parentheses <code>( ... )</code> so its arms do not swallow outer arms.</p>
+          <ul>
+            <li><strong>Multi-value match:</strong> combine values in a tuple: <code>match left, right with</code>.</li>
+            <li><strong>Parameter patterns:</strong> destructure irrefutable patterns directly in parameters: <code>let ratPrint (n, d) = Printf.printf "%i / %i\n" n d</code>.</li>
+            <li><code>function</code> is shorthand for a one-argument function that immediately matches its argument.</li>
+          </ul>
+          <pre><code>let rec questyEqual left right =   (* Lab 9 *)
+  match left, right with
+  | Symbol "?", _ -> true
+  | Cons (lcar, lcdr), Cons (rcar, rcdr) ->
+      questyEqual lcar rcar &amp;&amp; questyEqual lcdr rcdr
+  | _ -> left = right</code></pre>
+
+          <h3>5. Lists &amp; Equality</h3>
+          <ul>
+            <li>Lists are separated by <strong>semicolons</strong>: <code>[1; 2; 3]</code>. Writing <code>[1, 2, 3]</code> creates a 1-element list containing a tuple!</li>
+            <li><code>::</code> (cons) is <strong>O(1)</strong>; <code>@</code> (append) is <strong>O(length of the left list)</strong>.</li>
+            <li><code>=</code> and <code>&lt;&gt;</code> perform <strong>structural (deep) equality</strong> (O(size)). <code>==</code> and <code>!=</code> perform <strong>physical (shallow) equality</strong> (same memory address, O(1)).</li>
+            <li><code>List.mem</code> and <code>List.assoc</code> use <code>=</code>; <code>List.memq</code> and <code>List.assq</code> use <code>==</code>.</li>
+          </ul>
+
+          <h3>6. Printf &amp; Format Strings</h3>
+          <p><code>Printf.printf</code> is <strong>type-checked at compile time</strong>. Common specifiers: <code>%d</code>/<code>%i</code> (int), <code>%f</code> (float), <code>%s</code> (string), <code>%c</code> (char), <code>%b</code> (bool), <code>%%</code> (literal %), <code>%!</code> (flush). <code>Printf.sprintf</code> returns a string instead of printing.</p>
+          <p>In practice, OCaml evaluates operands right-to-left (e.g., in <code>printf "%d %d\n" (f ()) (g ())</code>, <code>g ()</code> runs first).</p>
+        `,
+        questions: [
+          {
+            question: "What is the output of: let x = \"Mario\" ;; let show () = print_string x ;; let x = \"Luigi\" ;; show () ;;",
+            options: ["Luigi", "Mario", "Type error", "Nothing prints"],
+            correct: 1,
+            explanation: "OCaml uses lexical (static) scope. show captured the first binding of x (\"Mario\") when it was defined. Re-binding x to \"Luigi\" shadows the old name for subsequent code without changing what show captured."
+          },
+          {
+            question: "What is the type of: let f x y = x + y * 2",
+            options: ["int * int -> int", "'a -> 'a -> 'a", "int -> int -> int", "(int -> int) -> int"],
+            correct: 2,
+            explanation: "Because f takes two space-separated arguments, it is curried (arrows between parameters, not a tuple *). The operators + and * force both x and y to be int."
+          },
+          {
+            question: "What is the type of: let g (x, y) = x ^ y",
+            options: ["string -> string -> string", "string * string -> string", "'a * 'a -> string", "char * char -> string"],
+            correct: 1,
+            explanation: "The parameter (x, y) is a single tuple pair, and ^ is string concatenation, forcing both elements and the result to be string."
+          },
+          {
+            question: "Which of the following causes a compile-time type error in OCaml?",
+            options: ["if true then 1 else 2", "1 + 2.0", "1 :: [2; 3]", "let a = 1 and b = 2 in a + b"],
+            correct: 1,
+            explanation: "OCaml has no automatic int-to-float conversion. + is strictly for ints, while +. is for floats, so 1 + 2.0 is a type error."
+          },
+          {
+            question: "What does [1, 2, 3] represent in OCaml?",
+            options: ["A list of three ints", "A syntax error", "A one-element list containing a 3-tuple", "An array of three ints"],
+            correct: 2,
+            explanation: "OCaml list elements are separated by semicolons (;). Commas construct tuples, so [1, 2, 3] is [(1, 2, 3)]."
+          },
+          {
+            question: "What is the difference between = and == in OCaml?",
+            options: ["= is assignment and == is comparison", "= is structural (deep) equality and == is physical (shallow) equality", "= is for ints and == is for floats", "They are completely identical"],
+            correct: 1,
+            explanation: "= compares contents recursively (O(size)), whereas == checks whether two values occupy the exact same memory location (O(1))."
+          },
+          {
+            question: "What is printed by: Printf.printf \"%5d|%-5d|%05d|%.2f|%s|%c|%b\" 42 42 42 3.14159 \"hi\" 'z' true",
+            options: ["42|42|00042|3.14|hi|z|true", "   42|42   |00042|3.14|hi|z|true", "00042|42   |   42|3.14|hi|z|true", "   42|   42|00042|3.14159|hi|z|true"],
+            correct: 1,
+            explanation: "%5d right-aligns in width 5, %-5d left-aligns in width 5, %05d zero-pads to width 5, and %.2f rounds to 2 decimal places."
+          },
+          {
+            question: "What is the type of: let k f x = f (f x)",
+            options: ["('a -> 'b) -> 'a -> 'b", "('a -> 'a) -> 'a -> 'a", "'a -> ('a -> 'a) -> 'a", "('a -> 'a) -> 'a list -> 'a"],
+            correct: 1,
+            explanation: "Since the result of (f x) is passed back into f, the input and output types of f must be the same type variable 'a."
+          },
+          {
+            question: "Why must a nested match inside a match arm be wrapped in parentheses?",
+            options: ["OCaml forbids nested matches without parens", "Otherwise subsequent | arms attach to the inner match", "Parentheses make the match tail recursive", "To convert the match result to unit"],
+            correct: 1,
+            explanation: "Without parentheses or begin...end, any following | pattern arms are parsed as belonging to the inner match instead of the outer one."
+          },
+          {
+            question: "What is the type of Printf.printf \"%s %d\\n\"?",
+            options: ["string", "unit", "string -> int -> unit", "int -> string -> unit"],
+            correct: 2,
+            explanation: "Format strings are type-checked at compile time, so partially applying Printf.printf to \"%s %d\\n\" produces a function of type string -> int -> unit."
+          }
+        ]
+      },
+      {
+        id: 2,
+        shortTitle: "Tail Recursion",
+        title: "Recursion, Tail Recursion & Imperative Translation",
+        subtitle: "Call stack frames, tail calls, accumulators, mutual recursion, 6 rules",
+        searchQueries: [
+          "OCaml tail recursion accumulator explained",
+          "OCaml call stack frame tail call optimization",
+          "OCaml mutual recursion let rec and",
+          "OCaml imperative loop to tail recursive function"
+        ],
+        topicsCovered: [
+          "Call stack frames: push, pop, return point, locals",
+          "Tail call definition and O(1) stack space optimization",
+          "Deciding yes / no / partially tail recursive",
+          "Accumulators and inner helper functions",
+          "Mutually recursive functions with let rec ... and ...",
+          "6 rules for translating imperative loops to OCaml (pow, firstFew, getValue)"
+        ],
+        notes: `
+          <h3>1. How Function Calls Work: The Call Stack</h3>
+          <p>Every function call pushes a <strong>frame</strong> onto the call stack holding the function name/code, return point, and local variables (parameters). Every return pops a frame.</p>
+          <ul>
+            <li>Non-tail recursion (e.g., <code>n * fac (n - 1)</code>) pushes <code>n + 1</code> frames and performs pending work on the way back up, using <strong>O(n) stack space</strong> (risking <code>Stack_overflow</code>).</li>
+            <li><strong>Tail recursion</strong> reuses the current stack frame (tail-call optimization), running in <strong>O(1) stack space</strong> just like a loop.</li>
+          </ul>
+
+          <h3>2. Tail Call Definition &amp; Test</h3>
+          <p>A call is a <strong>tail call</strong> if its result is returned <em>unchanged</em>—nothing is left to do after it returns. A function is <strong>tail recursive</strong> if <em>all</em> of its recursive calls are tail calls (if some are and some aren't, it is <em>partially</em> tail recursive).</p>
+          <table>
+            <thead>
+              <tr><th>Expression</th><th>Tail Call?</th><th>Reason</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><code>1 + length rest</code></td><td><strong>No</strong></td><td>Must add 1 after return</td></tr>
+              <tr><td><code>x :: append xs r</code></td><td><strong>No</strong></td><td>Must cons after return</td></tr>
+              <tr><td><code>facing (f * t) (t - 1)</code></td><td><strong>Yes</strong></td><td>Arguments evaluated before call; result returned as-is</td></tr>
+              <tr><td><code>a &amp;&amp; loop x</code></td><td><strong>Yes</strong></td><td>Right side of short-circuit <code>&amp;&amp;</code>/<code>||</code> is in tail position</td></tr>
+              <tr><td><code>try loop x with E -&gt; 0</code></td><td><strong>No</strong></td><td>Handler must stay on the stack</td></tr>
+            </tbody>
+          </table>
+
+          <h3>3. Accumulators &amp; Helper Functions</h3>
+          <p>To convert a function to tail recursion, add an extra <strong>accumulator</strong> parameter inside an inner <code>let rec</code> helper so the public interface stays clean:</p>
+          <pre><code>let len l =
+  let rec go acc = function
+    | [] -> acc
+    | _ :: t -> go (acc + 1) t
+  in go 0 l</code></pre>
+
+          <h3>4. Mutual Recursion with <code>let rec ... and ...</code></h3>
+          <pre><code>let rec isEven n = if n = 0 then true  else isOdd  (n - 1)
+and     isOdd  n = if n = 0 then false else isEven (n - 1) ;;</code></pre>
+          <p>Both functions are in scope in both bodies. Mutual tail calls are still tail recursive.</p>
+
+          <h3>5. Six Rules: Imperative Loop &rarr; Applicative OCaml</h3>
+          <ul>
+            <li>1. Loops become tail recursions (often with a helper).</li>
+            <li>2. Every changing variable becomes a parameter.</li>
+            <li>3. Initializations become arguments in the initial call.</li>
+            <li>4. Variable updates become arguments in recursive calls (computed from <em>old</em> values).</li>
+            <li>5. Loop termination tests become base cases (<code>if</code>).</li>
+            <li>6. <code>return</code> becomes the base case value (<code>else</code>).</li>
+          </ul>
+          <pre><code>(* Midterm Q1: pow *)
+let pow b e =
+  let rec loop p b e =
+    if e &gt;= 1 then
+      if odd e then loop (b * p) b (e - 1)
+      else          loop p (b * b) (e / 2)
+    else p
+  in loop 1 b e   (* int -> int -> int, tail recursive *)</code></pre>
+
+          <h3>6. Midterm Corrections: <code>getValue</code> &amp; <code>firstFew</code></h3>
+          <pre><code>(* Midterm Q2: 'a tree -> bool list -> 'a, tail recursive *)
+let rec getValue t p =
+  match t, p with
+  | Empty, _ -> raise EmptyTree
+  | Node (v, _, _), [] -> v
+  | Node (_, left, _), false :: rest -> getValue left rest
+  | Node (_, _, right), true :: rest -> getValue right rest
+
+(* Midterm Q3: int -> 'a list -> 'a list, tail recursive *)
+let firstFew n e =
+  let rec loop n e acc =
+    if n = 0 then List.rev acc
+    else match e with
+      | [] -> raise NotEnoughElements
+      | h :: rest -> loop (n - 1) rest (h :: acc)
+  in loop n e []</code></pre>
+        `,
+        questions: [
+          {
+            question: "What does it mean for a function to be tail recursive?",
+            options: ["It operates on the tail (tl) of a list", "Every recursive call is the chronologically last action, returning its result unchanged", "It uses no parameters", "It runs in O(n) stack space"],
+            correct: 1,
+            explanation: "A tail call leaves nothing for the caller to do after returning, allowing OCaml to reuse the stack frame in O(1) stack space."
+          },
+          {
+            question: "Is `let rec len l = match l with [] -> 0 | _ :: t -> 1 + len t` tail recursive?",
+            options: ["Yes", "No", "Partially", "Only for empty lists"],
+            correct: 1,
+            explanation: "After `len t` returns, the caller must still perform `1 + ...`. Therefore the recursive call is not in tail position."
+          },
+          {
+            question: "Is `let rec all p = function [] -> true | h :: t -> p h && all p t` tail recursive?",
+            options: ["Yes", "No", "Partially", "It does not compile"],
+            correct: 1 === 1 ? 0 : 0,
+            explanation: "Because && short-circuits, its right-hand operand (`all p t`) is evaluated last and its result is returned directly, making it a tail call."
+          },
+          {
+            question: "Which statement is true about a recursive call inside the body of a `try ... with` expression?",
+            options: ["It is always tail recursive", "It is NOT a tail call because the exception handler must stay on the stack", "It uses O(1) stack space", "OCaml automatically removes the try handler"],
+            correct: 1,
+            explanation: "The runtime must keep the exception handler frame on the stack in case the recursive call raises an exception."
+          },
+          {
+            question: "What is the type of the midterm `pow b e` using `1` and `*` (integer multiplication)?",
+            options: ["('a, int) -> 'a", "int * int -> int", "int -> int -> int", "float -> int -> float"],
+            correct: 2,
+            explanation: "pow is curried (`int -> int -> int`), and the literal 1 with `*` forces both b and the return type to be int (using `1.0` and `*.` gives `float -> int -> float`)."
+          },
+          {
+            question: "What is the type of `getValue t p` from the midterm?",
+            options: ["int tree -> bool list -> int", "'a tree -> bool list -> 'a", "'a tree * bool list -> 'a", "'a -> bool list -> 'a"],
+            correct: 1,
+            explanation: "getValue works for any tree element type `'a`, takes a `bool list` path as its second curried argument, and returns an `'a`."
+          },
+          {
+            question: "When converting an imperative loop to applicative tail recursion, what do the loop's changing variables become?",
+            options: ["Global ref cells", "Parameters of the recursive helper function", "Exceptions", "Module signatures"],
+            correct: 1,
+            explanation: "Each variable that changes in the loop becomes a parameter of the helper, initialized in the first call and updated as arguments in recursive calls."
+          },
+          {
+            question: "Which keyword joins two mutually recursive functions in OCaml?",
+            options: ["with", "mut", "and", "then"],
+            correct: 2,
+            explanation: "Mutually recursive functions are declared with one `let rec` followed by `and` for each additional function."
+          },
+          {
+            question: "Why does the tail-recursive `firstFew` call `List.rev acc` in the base case?",
+            options: ["To sort the list", "Because consing `h :: acc` builds the result backwards", "To make it O(n²)", "To remove duplicates"],
+            correct: 1,
+            explanation: "Adding elements to the front of an accumulator with `::` is O(1) but reverses their order; `List.rev` restores the original order at the end."
+          },
+          {
+            question: "Is `let rec m t = match t with Empty -> 0 | Node (_, l, r) -> 1 + m l + m r` tail recursive?",
+            options: ["Yes", "No", "Partially", "Only on balanced trees"],
+            correct: 1,
+            explanation: "Neither `m l` nor `m r` is a tail call because the additions `1 + ... + ...` happen after the recursive calls return."
+          }
+        ]
+      },
+      {
+        id: 3,
+        shortTitle: "Exceptions & HOF",
+        title: "Exceptions, Error Handling & Higher-Order Functions",
+        subtitle: "exception/raise/try-with, map/filter/fold, closures, choose/permute, memoization",
+        searchQueries: [
+          "OCaml exceptions raise try with tutorial",
+          "OCaml higher order functions map filter fold_left",
+          "OCaml closures variable escape",
+          "OCaml Hashtbl memoization"
+        ],
+        topicsCovered: [
+          "Declaring exceptions with parts (exception E of string * int)",
+          "raise : exn -> 'a and try ... with handler typing",
+          "Built-in exceptions (Not_found, Failure, End_of_file, etc.)",
+          "Higher-order functions: map, filter, fold_left, fold_right",
+          "Closures = code + environment; continuations (choose/permute)",
+          "Memoization with Hashtbl (Lab 6 memyC)"
+        ],
+        notes: `
+          <h3>1. Creating &amp; Raising Exceptions</h3>
+          <p>Exceptions belong to the extensible variant type <code>exn</code>. Declaring an exception does <strong>not</strong> raise it.</p>
+          <pre><code>exception Screwup ;;
+exception Meltdown of int ;;
+exception Oops of string * int ;;
+exception Can'tParse of string ;;   (* Project 2 *)
+
+raise (Meltdown 5) ;;               (* raise : exn -> 'a *)
+failwith "empty stack" ;;           (* raises Failure "empty stack" *)</code></pre>
+          <p>Because <code>raise</code> has type <code>exn -&gt; 'a</code>, it can fit inside any branch regardless of the other branches' return type.</p>
+
+          <h3>2. Catching Exceptions: <code>try ... with</code></h3>
+          <pre><code>try
+  expression
+with
+| Oops (msg, n) -> handler1
+| Not_found -> handler2
+| _ -> handler3</code></pre>
+          <ul>
+            <li>The <code>try</code> body and <strong>every handler must have the same type</strong>.</li>
+            <li>If no pattern matches, the exception <strong>percolates up</strong> the call stack.</li>
+            <li>OCaml exceptions are <em>unchecked</em>: no compiler warning if you omit a possible exception.</li>
+            <li>Built-in exceptions: <code>Not_found</code>, <code>Failure msg</code>, <code>Invalid_argument msg</code>, <code>End_of_file</code>, <code>Division_by_zero</code>, <code>Stack_overflow</code>, <code>Match_failure</code>.</li>
+          </ul>
+
+          <h3>3. Options vs. Exceptions</h3>
+          <p><code>List.assoc_opt</code> returns <code>Some v</code>/<code>None</code> (forcing the caller to match). <code>List.assoc</code> raises <code>Not_found</code> (separating error generation from error policy).</p>
+
+          <h3>4. Higher-Order Functions</h3>
+          <ul>
+            <li><code>List.map : ('a -&gt; 'b) -&gt; 'a list -&gt; 'b list</code></li>
+            <li><code>List.filter : ('a -&gt; bool) -&gt; 'a list -&gt; 'a list</code></li>
+            <li><code>List.fold_left : ('acc -&gt; 'a -&gt; 'acc) -&gt; 'acc -&gt; 'a list -&gt; 'acc</code> (<strong>tail recursive</strong>)</li>
+            <li><code>List.fold_right</code> is <strong>not</strong> tail recursive.</li>
+          </ul>
+
+          <h3>5. Closures, Continuations (Lab 4) &amp; Memoization (Lab 6)</h3>
+          <p>A <strong>closure</strong> packages <strong>code + environment</strong> so escaped variables outlive the stack frame that created them. In Lab 4, <code>choose etc things</code> and <code>permute etc things</code> use a continuation function <code>etc</code> instead of returning a list.</p>
+          <p>In Lab 6, naive binomial <code>c 40 10</code> recomputes subproblems exponentially (~40 s). <code>memyC</code> caches <code>(n, k) -&gt; result</code> inside a <code>Hashtbl</code> held by the closure, turning it into O(n&middot;k) (~0.0001 s).</p>
+          <pre><code>let memyC n k =
+  let results = Hashtbl.create ~random:false 1000 in
+  let rec compute n k =
+    match Hashtbl.find_opt results (n, k) with
+    | Some r -> r
+    | None ->
+        let r = if k = 0 then 1 else if n = 0 then 0
+                else compute (n - 1) k + compute (n - 1) (k - 1) in
+        Hashtbl.add results (n, k) r ; r
+  in compute n k</code></pre>
+        `,
+        questions: [
+          {
+            question: "What is the type of OCaml's `raise` function?",
+            options: ["exn -> unit", "string -> 'a", "exn -> 'a", "'a -> exn"],
+            correct: 2,
+            explanation: "Because `raise` never returns normally, its return type is a polymorphic type variable `'a`, allowing it to sit in any branch."
+          },
+          {
+            question: "Which rule must a `try expr with | E -> handler` expression satisfy to type-check?",
+            options: ["handler must return unit", "expr and every handler must have the same type", "expr must be a function call", "Every possible exception must be listed"],
+            correct: 1,
+            explanation: "`try ... with` is an expression, so the body and all handler branches must agree on a single return type."
+          },
+          {
+            question: "Which built-in exception does `input_char` raise at the end of a file?",
+            options: ["Not_found", "Failure \"eof\"", "End_of_file", "Invalid_argument"],
+            correct: 2,
+            explanation: "`input_char` and `read_line` signal end-of-input by raising `End_of_file`, which the scanner catches and converts to `'\\000'`."
+          },
+          {
+            question: "What does `int_of_string \"abc\"` raise?",
+            options: ["Not_found", "Failure \"int_of_string\"", "Invalid_argument \"abc\"", "Match_failure"],
+            correct: 1,
+            explanation: "`int_of_string` raises `Failure` when the string is not a valid integer. The scanner uses this to turn `\"-\"` into a `SymbolToken`."
+          },
+          {
+            question: "In practice, what does `run 3 + run (-4)` print when `run n` prints `ok 6` for 3 and `negative -4` for -4?",
+            options: ["ok 6 then negative -4", "negative -4 then ok 6", "Only negative -4", "Only ok 6"],
+            correct: 1,
+            explanation: "OCaml evaluates `+` operands right-to-left in practice, so `run (-4)` prints first, then `run 3`."
+          },
+          {
+            question: "Which fold function is tail recursive in OCaml?",
+            options: ["List.fold_right", "List.fold_left", "Both are tail recursive", "Neither is tail recursive"],
+            correct: 1,
+            explanation: "`List.fold_left` updates an accumulator and makes its recursive call last (tail recursive). `List.fold_right` applies `f` after the recursive call returns."
+          },
+          {
+            question: "What two components make up a closure?",
+            options: ["A module and a signature", "Code and an environment", "A key and a hash table", "A head and a tail"],
+            correct: 1,
+            explanation: "A closure stores the function's code together with the lexical environment (name-to-value bindings) that existed when it was created."
+          },
+          {
+            question: "What does `List.assoc_opt` return when a key is missing?",
+            options: ["Raises Not_found", "Returns []", "Returns None", "Returns false"],
+            correct: 2,
+            explanation: "`List.assoc_opt` returns `'a option` (`Some v` or `None`), forcing the caller to handle absence explicitly without exceptions."
+          },
+          {
+            question: "How does Lab 6's `memyC` drastically speed up computing `c 40 10`?",
+            options: ["By using tail recursion", "By caching computed (n, k) results in a Hashtbl (memoization)", "By switching to floats", "By sorting the arguments"],
+            correct: 1,
+            explanation: "Naive `c n k` recomputes overlapping subproblems exponentially. Memoizing `(n, k) -> result` in a `Hashtbl` ensures each pair is computed once."
+          },
+          {
+            question: "In Lab 4's `permute print [1; 2; 3]`, why is `3 2 1` printed first instead of `1 2 3`?",
+            options: ["It sorts in descending order", "It conses each chosen element onto the front of `permutedThings`, reversing the order", "List.rev is called", "It starts from the back of the list"],
+            correct: 1,
+            explanation: "Picking 1, then 2, then 3 while consing onto the front builds `[3; 2; 1]` first."
+          }
+        ]
+      },
+      {
+        id: 4,
+        shortTitle: "Lazy & Streams",
+        title: "Lazy Evaluation & Streams",
+        subtitle: "Eager vs lazy, thunks, Lazy.t/lazy/force, Lab 7 lazy lists, Lab 5 streams",
+        searchQueries: [
+          "OCaml lazy evaluation Lazy.force thunk",
+          "OCaml infinite lazy list fibonacci",
+          "OCaml streams makeStream first rest take"
+        ],
+        topicsCovered: [
+          "Eager (strict) vs lazy (call-by-need) evaluation",
+          "Simulating laziness with thunks (fun () -> e) — no memoization",
+          "Built-in lazy, 'a Lazy.t, and Lazy.force (memoized)",
+          "Lab 7 lazyList, lazyTake right-to-left print order",
+          "Lab 5 streams: ((this, state), next), makeStream/first/rest/take"
+        ],
+        notes: `
+          <h3>1. Eager vs. Lazy Evaluation</h3>
+          <ul>
+            <li><strong>Eager (strict) evaluation</strong> (OCaml default): evaluates argument expressions <em>before</em> calling the function.</li>
+            <li><strong>Lazy evaluation (call-by-need):</strong> delays evaluation until the value is actually needed, then <strong>saves (memoizes)</strong> the result so it is computed at most once.</li>
+          </ul>
+
+          <h3>2. Thunks vs. Built-in <code>lazy</code></h3>
+          <table>
+            <thead>
+              <tr><th>Feature</th><th>Thunk (<code>fun () -&gt; e</code>)</th><th><code>lazy e</code></th></tr>
+            </thead>
+            <tbody>
+              <tr><td>Delays evaluation?</td><td>Yes</td><td>Yes</td></tr>
+              <tr><td>How to run</td><td><code>f ()</code></td><td><code>Lazy.force l</code></td></tr>
+              <tr><td>Re-evaluates each time?</td><td><strong>Yes</strong> (no memoization)</td><td><strong>No</strong> (cached once)</td></tr>
+              <tr><td>Type</td><td><code>unit -&gt; 'a</code></td><td><code>'a Lazy.t</code></td></tr>
+            </tbody>
+          </table>
+          <p>Note: two <em>separate</em> <code>lazy (...)</code> expressions are distinct computations; only forcing the <strong>same named</strong> lazy value reuses the cached result.</p>
+
+          <h3>3. Lab 7: Lazy Lists</h3>
+          <pre><code>type 's lazyList =
+  | LazyEmpty
+  | LazyNode of 's Lazy.t * 's lazyList Lazy.t
+
+let rec lazyTake list count =
+  if count &lt; 0 then raise LazyListError
+  else if count = 0 then []
+  else match list with
+    | LazyEmpty -> raise LazyListError
+    | LazyNode (head, tail) -> force head :: lazyTake (force tail) (count - 1)</code></pre>
+          <p>Because both the head and tail are wrapped in <code>Lazy.t</code>, infinite lists like <code>lazyFibs ()</code> terminate safely. In <code>lazyTake oneThruNine 3</code>, OCaml prints <strong>3, 2, 1</strong> (reverse order) because <code>::</code> evaluates its right operand (the recursive call) before <code>force head</code>. Calling <code>lazyTake oneThruNine 9</code> afterwards only prints 9 down to 4 because 1, 2, and 3 are cached.</p>
+
+          <h3>4. Lab 5: Streams (Function as a Part)</h3>
+          <p>A stream is an immutable infinite sequence represented as <code>((this, state), next)</code>:</p>
+          <pre><code>let makeStream this state next = ((this, state), next)
+let first ((this, state), next) = this
+let rest ((this, state), next) = (next this state, next)
+let rec take count stream =
+  match count with
+  | 0 -> []
+  | _ -> (first stream) :: take (count - 1) (rest stream)</code></pre>
+          <p>Unlike Lab 7 lazy lists, Lab 5 streams do <strong>not</strong> memoize previous elements and cannot end (always infinite).</p>
+        `,
+        questions: [
+          {
+            question: "What is printed by evaluating `lazy (print_string \"hello\"; 5)` without calling `Lazy.force`?",
+            options: ["hello", "5", "hello5", "Nothing is printed; its type is int Lazy.t"],
+            correct: 3,
+            explanation: "`lazy e` suspends evaluation and returns `<lazy>` of type `int Lazy.t` without executing the body."
+          },
+          {
+            question: "Let `let x = lazy (print_string \"A\"; 1)` and `let y = lazy (print_string \"B\"; 2)`. What prints for `Lazy.force y + Lazy.force x + Lazy.force y`?",
+            options: ["BAB", "BA", "AB", "AAB"],
+            correct: 1,
+            explanation: "Both `y` and `x` are forced once each (right-to-left: rightmost `y` prints B and caches 2, `x` prints A, leftmost `y` uses cache). Output is `BA`."
+          },
+          {
+            question: "What is the key difference between a plain thunk (`fun () -> e`) and `lazy e`?",
+            options: ["A thunk cannot return an int", "A thunk re-evaluates every time it is called, while `lazy e` caches the result after the first force", "`lazy e` evaluates eagerly", "There is no difference"],
+            correct: 1,
+            explanation: "Plain closures do not memoize results; `Lazy.t` stores the computed value internally so later `force` calls return it immediately."
+          },
+          {
+            question: "Why does `lazyTake oneThruNine 3` print `Computed integer 3`, `2`, `1` in reverse order?",
+            options: ["`lazyInts` counts backwards", "OCaml evaluates the two operands of `::` right-to-left in practice", "`lazyTake` calls `List.rev`", "Because `Lazy.t` is a stack"],
+            correct: 1,
+            explanation: "In `force head :: lazyTake (force tail) (count - 1)`, the recursive call runs before `force head`, so the deepest call prints first."
+          },
+          {
+            question: "After running `lazyTake oneThruNine 3`, what prints when you run `lazyTake oneThruNine 3` a second time?",
+            options: ["3, 2, 1 again", "1, 2, 3", "Nothing prints (all 3 are cached)", "4, 5, 6"],
+            correct: 2,
+            explanation: "Each `Lazy.t` head remembers its value after the first force, so forcing those same nodes again prints nothing."
+          },
+          {
+            question: "Why does Lab 7's `lazyFibs ()` terminate even though `lazyFibbing` has no base case?",
+            options: ["OCaml stops after 100 Fibonacci numbers", "The recursive call is wrapped inside `lazy (...)`, so it only runs when forced", "It uses a while loop", "It raises End_of_file"],
+            correct: 1,
+            explanation: "Under eager evaluation it would loop forever, but wrapping the tail in `lazy` builds only one node at a time on demand."
+          },
+          {
+            question: "In Lab 5 streams, what is the representation of a stream?",
+            options: ["`((this, state), next)`", "`'a Lazy.t * 'a lazyList Lazy.t`", "`'a list ref`", "`Hashtbl.t`"],
+            correct: 0,
+            explanation: "Lab 5 streams pair the current element and state with a `next` function: `((this, state), next)`."
+          },
+          {
+            question: "Which statement correctly compares Lab 5 streams and Lab 7 lazy lists?",
+            options: ["Lab 5 streams memoize computed elements; Lab 7 lazy lists do not", "Lab 7 lazy lists memoize and can end (`LazyEmpty`); Lab 5 streams do not memoize and are always infinite", "Neither can represent infinite sequences", "Both require `open Lazy`"],
+            correct: 1,
+            explanation: "Lab 7 uses `Lazy.t` (memoized) and `LazyEmpty`; Lab 5 streams recompute via `next` and have no empty constructor."
+          },
+          {
+            question: "What is the result of `Lazy.force (lazy (print_string \"hi\"; 5)) + Lazy.force (lazy (print_string \"hi\"; 5))`?",
+            options: ["Prints hi once, returns 10", "Prints hi twice, returns 10", "Prints nothing, returns 10", "Type error"],
+            correct: 1,
+            explanation: "Two separate `lazy (...)` expressions create two independent lazy values, so each one is forced once and prints `hi`."
+          },
+          {
+            question: "What happens if `lazyTake` is asked for more elements than a finite `lazyList` contains?",
+            options: ["It returns all available elements", "It returns []", "It raises `LazyListError`", "It loops forever"],
+            correct: 2,
+            explanation: "When `count > 0` and the list hits `LazyEmpty`, `lazyTake` raises `LazyListError`."
+          }
+        ]
+      },
+      {
+        id: 5,
+        shortTitle: "Modules & Functors",
+        title: "Modules, Signatures & Functors",
+        subtitle: "struct/sig, hiding, abstract types, local modules, Association, Set.Make",
+        searchQueries: [
+          "OCaml modules signatures module types hiding",
+          "OCaml abstract type t in sig",
+          "OCaml functors Set.Make Map.Make OrderedType",
+          "OCaml local module let module struct end"
+        ],
+        topicsCovered: [
+          "Modules as namespaces and interfaces (every .ml file is a module)",
+          "Signatures (module type ... = sig ... end) and val/type/exception",
+          "Hiding helpers, exceptions, and making type t abstract",
+          "Local modules (only way to get local types or exceptions)",
+          "Lab 8 Association module and shadowing",
+          "Functors: Set.Make, Map.Make, and writing custom functors"
+        ],
+        notes: `
+          <h3>1. Modules &amp; Signatures</h3>
+          <p>A <strong>module</strong> (<code>struct ... end</code>) bundles definitions (values, functions, types, exceptions) into a namespace. Every file <code>thing.ml</code> automatically defines module <code>Thing</code>. A <strong>signature</strong> (<code>module type S = sig ... end</code>) is the type of a module.</p>
+          <ul>
+            <li>Acts as a <strong>contract</strong> checked by the compiler.</li>
+            <li>Allows multiple interchangeable implementations of the same interface.</li>
+            <li>Provides <strong>information hiding</strong>: omit a helper function or exception from the signature to make it invisible outside.</li>
+            <li>Declaring <code>type t</code> without <code>=</code> makes it <strong>abstract</strong> (outsiders cannot inspect or construct it directly).</li>
+          </ul>
+          <pre><code>module type Stacky = sig
+  type 'base t                    (* abstract *)
+  val isEmpty : 'base t -> bool
+  val make    : unit -> 'base t
+  val push    : 'base t -> 'base -> 'base t
+end</code></pre>
+
+          <h3>2. Local Modules</h3>
+          <p>Plain <code>let ... in</code> can only bind values/functions. To define a <strong>local type or local exception</strong> inside a function, you must use a local module: <code>let module M = struct ... end in ...</code>.</p>
+
+          <h3>3. Lab 8: <code>Association</code></h3>
+          <p><code>Association : Associaty</code> implements an association list with <code>Empty</code> and <code>Pair (key, value, rest)</code>. <code>put</code> conses onto the front (shadowing older keys), <code>get</code> returns the first match (or raises <code>NoSuchKey</code>), and <code>delete</code> removes only the first match (exposing older shadowed bindings).</p>
+
+          <h3>4. Functors: Modules &rarr; Modules</h3>
+          <p>A <strong>functor</strong> takes a module satisfying a signature and produces a new module. Standard library functors like <code>Set.Make</code> and <code>Map.Make</code> require an argument module with <code>type t</code> and <code>val compare : t -&gt; t -&gt; int</code>.</p>
+          <pre><code>module IntElem = struct
+  type t = int
+  let compare x y = x - y
+end
+module IntSet = Set.Make (IntElem)</code></pre>
+          <p>Sets and maps created by <code>Set.Make</code> and <code>Map.Make</code> are <strong>persistent</strong> balanced trees with <strong>O(log n)</strong> operations.</p>
+        `,
+        questions: [
+          {
+            question: "What is an OCaml signature (`module type ... = sig ... end`)?",
+            options: ["A global variable", "The type of a module listing its visible names, types, and exceptions", "A recursive data type", "A compiler optimization flag"],
+            correct: 1,
+            explanation: "A signature is the interface/type of a module, declaring which values, types, and exceptions are visible to outside code."
+          },
+          {
+            question: "How do you hide a helper function `oops` inside a module `Stack`?",
+            options: ["Prefix it with `private`", "Omit `val oops` from the signature constraining `Stack`", "Put it inside a comment", "Use `open Stack`"],
+            correct: 1,
+            explanation: "Anything defined in a `struct` that is omitted from its constraining `sig` is hidden outside the module (`Unbound value`)."
+          },
+          {
+            question: "What does declaring `type t` (with no `=`) in a signature do?",
+            options: ["Causes a syntax error", "Makes `t` an abstract type whose constructors/representation are hidden outside", "Exports all constructors publicly", "Forces `t` to be `int`"],
+            correct: 1,
+            explanation: "An abstract type lets outsiders pass values of type `t` to the module's functions without exposing or allowing pattern matching on its internal structure."
+          },
+          {
+            question: "Why does `Scanner.ch` fail to compile outside `module Scanner : Scannerish`?",
+            options: ["`ch` is a keyword", "`ch` is not listed in the `Scannerish` signature", "`ch` is immutable", "`Scanner` has no values"],
+            correct: 1,
+            explanation: "Only `token`, `initialize`, and `nextToken` are listed in `Scannerish`, so `ch` and `input` remain hidden."
+          },
+          {
+            question: "What is the only way in OCaml to declare a local type or local exception inside a function body?",
+            options: ["`let type t = ... in`", "Using a local module: `let module M = struct ... end in ...`", "Using `try ... with`", "Using `open`"],
+            correct: 1,
+            explanation: "Plain `let ... in` only introduces values/functions; local types and exceptions require wrapping in `let module M = struct ... end in`."
+          },
+          {
+            question: "In Lab 8's `Association`, if you `put 4 \"IIII\"`, then `put 4 \"IV\"`, then `delete` key 4 once, what does `get` for 4 return?",
+            options: ["Raises `NoSuchKey`", "\"IV\"", "\"IIII\"", "None"],
+            correct: 2,
+            explanation: "`put` prepends a new `Pair` shadowing the older one; `delete` removes only the first match, exposing `\"IIII\"` again."
+          },
+          {
+            question: "What must an argument module supply to `Set.Make`?",
+            options: ["`type t` and `val hash : t -> int`", "`type t` and `val compare : t -> t -> int`", "`val empty : t`", "`val to_string : t -> string`"],
+            correct: 1,
+            explanation: "`Set.Make` requires a module matching `OrderedType`: a type `t` and a comparison function `compare : t -> t -> int`."
+          },
+          {
+            question: "What is an OCaml functor?",
+            options: ["A function that takes a module and produces a module", "A recursive exception", "An anonymous function of type unit -> unit", "A mutable record"],
+            correct: 0,
+            explanation: "Functors parameterize modules over other modules, enabling generic, type-safe data structures like `Set.Make` and `Map.Make`."
+          },
+          {
+            question: "What is the time complexity of `add` and `mem` on a set created with `Set.Make`?",
+            options: ["O(1)", "O(log n)", "O(n)", "O(n log n)"],
+            correct: 1,
+            explanation: "`Set.Make` and `Map.Make` are implemented as persistent balanced search trees, giving O(log n) operations."
+          },
+          {
+            question: "In `project2.ml`, why is the end token written `Scanner.Scanner.EndToken`?",
+            options: ["A typo", "File `scanner.ml` automatically creates outer module `Scanner`, containing explicit nested module `Scanner`", "Because `EndToken` is a functor", "Because OCaml requires double qualification for variants"],
+            correct: 1,
+            explanation: "Every `.ml` file creates a file-level module, so defining `module Scanner` inside `scanner.ml` nests it as `Scanner.Scanner`."
+          }
+        ]
+      },
+      {
+        id: 6,
+        shortTitle: "DS, Big-O & Sort",
+        title: "Persistent Data Structures, Big-O & Sorting",
+        subtitle: "Two-stack queue, amortized O(1), BST path copying, sorting, rationals, polynomials",
+        searchQueries: [
+          "persistent two stack queue amortized O(1) OCaml",
+          "OCaml binary search tree bstDelete path copying",
+          "Big O notation merge sort quicksort insertion sort",
+          "OCaml rational numbers gcd"
+        ],
+        topicsCovered: [
+          "Persistent (immutable) data structures and structural sharing",
+          "Two-stack persistent queue: worst-case O(n), amortized O(1)",
+          "Path copying in BSTs (Lab 3 bstMaxKey, bstDelete)",
+          "Big-O cheat sheet (O(1) to O(2^n))",
+          "Sorting algorithms: insertion, selection, bubble, merge, quick, heap",
+          "Lab 2 rationals and Project 1 polynomial invariants"
+        ],
+        notes: `
+          <h3>1. Persistent Data Structures &amp; Two-Stack Queue</h3>
+          <p>A <strong>persistent</strong> data structure is immutable: updates return a new version that <strong>shares</strong> unchanged parts with the old version. A persistent stack is just an OCaml list (O(1) push/pop/top).</p>
+          <p>A persistent <strong>two-stack queue</strong> uses <code>incoming</code> (push on front) and <code>outgoing</code> (pop from front). When <code>outgoing</code> is empty, reverse <code>incoming</code> into <code>outgoing</code>:</p>
+          <ul>
+            <li><strong>Worst-case dequeue:</strong> O(n) (the reversal).</li>
+            <li><strong>Amortized dequeue:</strong> <strong>O(1)</strong> per operation (each element is pushed, reversed at most once, and popped once).</li>
+          </ul>
+
+          <h3>2. Big-O Cheat Sheet</h3>
+          <table>
+            <thead>
+              <tr><th>Big-O</th><th>Examples</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><code>O(1)</code></td><td>cons <code>::</code>, stack push/pop, array <code>a.(i)</code>, amortized 2-stack queue</td></tr>
+              <tr><td><code>O(log n)</code></td><td>binary search, balanced BST, <code>Set</code>/<code>Map</code> ops, midterm <code>pow</code></td></tr>
+              <tr><td><code>O(n)</code></td><td><code>List.length</code>, <code>List.rev</code>, <code>List.nth</code>, <code>List.mem</code>, <code>@</code> (left list size)</td></tr>
+              <tr><td><code>O(n log n)</code></td><td>merge sort, heap sort, quicksort (avg), <code>List.sort</code></td></tr>
+              <tr><td><code>O(n&sup2;)</code></td><td>insertion/selection/bubble sort, repeated <code>acc @ [x]</code>, quicksort worst case</td></tr>
+              <tr><td><code>O(2^n)</code></td><td>naive <code>fib n</code>, naive <code>c n k</code></td></tr>
+            </tbody>
+          </table>
+
+          <h3>3. Sorting Summary</h3>
+          <ul>
+            <li><strong>Merge sort:</strong> O(n log n) best/avg/worst, stable; splits in half and merges.</li>
+            <li><strong>Quicksort:</strong> O(n log n) avg, O(n&sup2;) worst, not stable; partitions around a pivot.</li>
+            <li><strong>Insertion sort:</strong> O(n) best, O(n&sup2;) avg/worst, stable.</li>
+            <li><strong>Selection sort:</strong> O(n&sup2;) always, not stable.</li>
+          </ul>
+
+          <h3>4. BSTs (Lab 3), Rationals (Lab 2) &amp; Polynomials (Project 1)</h3>
+          <ul>
+            <li><strong>BST <code>bstDelete</code>:</strong> 3 cases when key found: (1) leaf &rarr; <code>BstEmpty</code>, (2) one child &rarr; return other subtree, (3) two children &rarr; replace with predecessor (<code>bstMaxKey leftSubtree</code>) and delete it from left subtree. Rebuilds only the search path (<strong>path copying</strong>). Not tail recursive.</li>
+            <li><strong>Rationals (Lab 2):</strong> pairs <code>(n, d)</code> reduced via <code>gcd</code> so structural equality <code>=</code> works on fractions.</li>
+            <li><strong>Polynomials (Project 1):</strong> invariant enforces strictly decreasing exponents, no zero coefficients, exponents &ge; 0 via smart constructor <code>term</code>.</li>
+          </ul>
+        `,
+        questions: [
+          {
+            question: "What is the amortized time complexity per operation of the persistent two-stack queue?",
+            options: ["O(1)", "O(log n)", "O(n)", "O(n log n)"],
+            correct: 0,
+            explanation: "Although a single dequeue that reverses `incoming` is O(n) worst-case, each element is moved from `incoming` to `outgoing` at most once, giving amortized O(1)."
+          },
+          {
+            question: "What is the time complexity of `l1 @ l2` in OCaml?",
+            options: ["O(1)", "O(length of l1)", "O(length of l2)", "O(length of l1 * length of l2)"],
+            correct: 1,
+            explanation: "`@` copies the left list (`l1`) to link onto the existing right list (`l2`), so cost is proportional to `List.length l1`."
+          },
+          {
+            question: "What is the time complexity of building a list of n numbers using repeated `acc @ [i]`?",
+            options: ["O(n)", "O(n log n)", "O(n²)", "O(2^n)"],
+            correct: 2,
+            explanation: "Appending to the back repeatedly copies a growing left list: 1 + 2 + ... + n = O(n²)."
+          },
+          {
+            question: "After enqueuing A, B, C into an empty two-stack queue and performing one `dequeue`, what is the resulting queue record?",
+            options: ["{ incoming = [\"B\"; \"A\"]; outgoing = [] }", "{ incoming = []; outgoing = [\"B\"; \"C\"] }", "{ incoming = [\"C\"; \"B\"]; outgoing = [\"A\"] }", "{ incoming = []; outgoing = [\"C\"; \"B\"] }"],
+            correct: 1,
+            explanation: "Enqueues push to `incoming = [\"C\"; \"B\"; \"A\"]`. Dequeue sees `outgoing = []`, reverses `incoming` to `[\"A\"; \"B\"; \"C\"]`, and drops `\"A\"`."
+          },
+          {
+            question: "In Lab 3's `bstDelete`, when the target key has TWO children, what replaces it?",
+            options: ["BstEmpty", "The root of the entire tree", "The predecessor (bstMaxKey of the left subtree)", "The minimum of the left subtree"],
+            correct: 2,
+            explanation: "Lab 3 replaces the deleted key with `bstMaxKey leftSubtree` (the in-order predecessor) and deletes that predecessor from the left subtree."
+          },
+          {
+            question: "Which sorting algorithm has O(n log n) time complexity in the best, average, AND worst cases?",
+            options: ["Quicksort", "Insertion sort", "Merge sort", "Selection sort"],
+            correct: 2,
+            explanation: "Merge sort always splits in half and merges in linear time, guaranteeing O(n log n) in all cases (unlike quicksort's O(n²) worst case)."
+          },
+          {
+            question: "What is the worst-case time complexity of searching an unbalanced BST built by inserting keys in sorted order?",
+            options: ["O(1)", "O(log n)", "O(n)", "O(n²)"],
+            correct: 2,
+            explanation: "Inserting sorted keys degenerates a BST into a linked list of height n, making operations O(n)."
+          },
+          {
+            question: "Why does Lab 2's `rat n d` divide both numerator and denominator by `gcd n d`?",
+            options: ["To convert to floats", "To keep fractions in lowest terms so OCaml `=` works as fraction equality", "To make `ratAdd` O(1)", "To prevent integer division"],
+            correct: 1,
+            explanation: "Without reduction, `(1, 2) = (2, 4)` would be false and numbers would grow unnecessarily large."
+          },
+          {
+            question: "What invariant does Project 1's smart constructor `term coef expo poly` enforce?",
+            options: ["Increasing exponents", "Strictly decreasing exponents, no zero coefficients, and exponents >= 0", "All coefficients must be positive", "At most 10 terms"],
+            correct: 1,
+            explanation: "`term` raises `PolyError` if `coef = 0`, `expo < 0`, or `expo <= firstExpo`."
+          },
+          {
+            question: "How does a persistent BST implement `insert` or `delete` without mutating the old tree?",
+            options: ["Copies the entire tree", "Path copying: copies only nodes on the path from root to the change and shares all other subtrees", "Stores all nodes in an array", "Uses a Hashtbl"],
+            correct: 1,
+            explanation: "Path copying creates new nodes only along the O(height) search path while sharing every untouched subtree with the previous version."
+          }
+        ]
+      },
+      {
+        id: 7,
+        shortTitle: "Lisp Interpreter",
+        title: "Language Processing & the Lisp Interpreter",
+        subtitle: "thing/environment, scanner, parser, printer, evaluating/apply, closures, special forms, REPL",
+        searchQueries: [
+          "OCaml lexer scanner parser recursive descent AST",
+          "OCaml Lisp interpreter evaluator apply closure",
+          "lexical scoping closures lambda environment interpreter"
+        ],
+        topicsCovered: [
+          "Pipeline: characters -> scanner -> tokens -> parser -> thing -> evaluating -> printThing",
+          "Mutually recursive types: thing and environment",
+          "scanner.ml: 5 token kinds, !ch lookahead invariant, open_in, input_char, int_of_string",
+          "project2.ml parser: why tokens not chars, nextThing/nextThings, nil -> Nil",
+          "Lab 10 printer: mutually recursive printThing/printingThing/printingThings",
+          "evaluating dispatcher, apply & 3-part Closure, special forms, primitive/makeRelation, env vs !global, REPL"
+        ],
+        notes: `
+          <h3>1. The Interpreter Pipeline</h3>
+          <pre><code>characters --scanner--> tokens --parser--> thing --evaluating--> value --printThing--> text</code></pre>
+          <p>The REPL (Lab 11) is <strong>R</strong>ead (scan + parse) &ndash; <strong>E</strong>valuate (with empty local env <code>[]</code>) &ndash; <strong>P</strong>rint &ndash; <strong>L</strong>oop.</p>
+
+          <h3>2. Mutually Recursive Types: <code>thing</code> &amp; <code>environment</code></h3>
+          <pre><code>type thing =
+  | Closure of thing * thing * environment      (* params, body, saved env *)
+  | Cons of thing * thing
+  | Nil                                         (* empty list / false *)
+  | Number of int
+  | Primitive of (thing -> environment -> thing)
+  | Symbol of string
+and environment = (string * thing) list</code></pre>
+
+          <h3>3. Scanner (<code>scanner.ml</code>) &amp; Parser (<code>project2.ml</code>)</h3>
+          <ul>
+            <li><strong>5 token types:</strong> <code>OpenParenToken</code>, <code>CloseParenToken</code>, <code>NumberToken of int</code>, <code>SymbolToken of string</code>, <code>EndToken</code>.</li>
+            <li><strong>Lookahead invariant:</strong> <code>!ch</code> always holds the first character <em>not yet consumed</em> (<code>'\\000'</code> = EOF sentinel caught from <code>End_of_file</code>).</li>
+            <li>Key OCaml functions: <code>open_in</code> (open file), <code>input_char</code> (read 1 char), <code>String.make 1 c</code> / <code>Char.escaped c</code> (char &rarr; 1-char string), <code>^</code> (concat), <code>int_of_string</code> (raises <code>Failure</code> on <code>"-"</code> so it becomes <code>SymbolToken "-"</code>).</li>
+            <li><strong>Why parser uses tokens, not chars:</strong> separation of concerns, only 1-token lookahead needed, ignores whitespace/comments.</li>
+            <li><code>nextThing</code> / <code>nextThings</code> use <code>let thing = nextThing () in Cons (thing, nextThings ())</code> to force left-to-right parsing order.</li>
+          </ul>
+
+          <h3>4. Printer (Lab 10)</h3>
+          <p>Three mutually recursive functions: <code>printThing</code> (adds <code>\\n</code>), <code>printingThing</code> (<code>[Closure]</code>, <code>[Primitive]</code>, <code>nil</code>, numbers, symbols, lists), and <code>printingThings</code> (space-separated elements with no trailing space).</p>
+
+          <h3>5. Evaluator (<code>evaluating</code>), <code>apply</code> &amp; Closures</h3>
+          <p><code>evaluating</code> (the <strong>dispatcher</strong>) matches on <code>thing</code>: self-evaluating values return themselves; <code>Symbol</code> looks up in local <code>env</code> then <code>!global</code>; <code>Cons (func, args)</code> evaluates <code>func</code> and dispatches to a <code>Closure</code> or <code>Primitive</code>.</p>
+          <ul>
+            <li><strong>Applying a <code>Closure (pars, body, bodyEnv)</code>:</strong> (1) evaluate arguments in the <em>caller's</em> environment (<code>argsEnv</code>); (2) bind parameters to values in front of the closure's saved environment (<code>bodyEnv</code>); (3) evaluate <code>body</code> in that extended environment.</li>
+            <li><strong>Special forms (primitives receiving RAW unevaluated args):</strong> <code>quote</code> (no eval), <code>lambda</code> (builds <code>Closure</code> with current <code>env</code>), <code>define</code> (updates <code>!global</code>), <code>if</code> (evaluates only one branch), <code>and</code> / <code>or</code> (short-circuit).</li>
+            <li><strong><code>makeRelation</code>:</strong> higher-order helper turning an OCaml comparison (e.g. <code>( &lt; )</code>) into a Lisp primitive returning <code>t</code> or <code>nil</code>.</li>
+          </ul>
+        `,
+        questions: [
+          {
+            question: "Which five token constructors are defined in `scanner.ml`?",
+            options: ["Int, String, Bool, List, Nil", "OpenParenToken, CloseParenToken, NumberToken of int, SymbolToken of string, EndToken", "Add, Sub, Mul, Div, End", "Cons, Nil, Number, Symbol, Closure"],
+            correct: 1,
+            explanation: "The Lisp scanner groups characters into those exact five token constructors."
+          },
+          {
+            question: "Why does `-` scan as `SymbolToken \"-\"` while `-12` scans as `NumberToken (-12)`?",
+            options: ["`-` is a delimiter", "`nextNumberToken` tries `int_of_string`, which succeeds on `\"-12\"` and raises `Failure` on `\"-\"`, falling back to `SymbolToken`", "`-` starts with a letter", "Comments skip `-`"],
+            correct: 1,
+            explanation: "Because `-` can start a negative number, `nextNumberToken` runs; catching `Failure _` from `int_of_string` turns non-numbers like `\"-\"` or `\"12abc\"` into symbols."
+          },
+          {
+            question: "What is the scanner's lookahead invariant for `!ch`?",
+            options: ["It holds the last character of the previous token", "It always holds the first character of the next token not yet consumed", "It always holds a space", "It stores the whole file"],
+            correct: 1,
+            explanation: "Before each token reader runs, `!ch` is the token's first char; when it returns, `!ch` is the first char after the token."
+          },
+          {
+            question: "In the parser, why is `let thing = nextThing () in Cons (thing, nextThings ())` used instead of `Cons (nextThing (), nextThings ())`?",
+            options: ["To make it tail recursive", "To force left-to-right parsing order instead of OCaml's right-to-left argument evaluation", "To catch `End_of_file`", "To convert numbers to symbols"],
+            correct: 1,
+            explanation: "Without the `let`, OCaml evaluates the right operand (`nextThings ()`) first, scrambling the list elements."
+          },
+          {
+            question: "What does `printThing (Cons (Cons (Nil, Nil), Cons (Number 7, Nil)))` print?",
+            options: ["(nil 7)", "((nil) 7)", "(() 7)", "7"],
+            correct: 1,
+            explanation: "The first element is `Cons (Nil, Nil)`, which prints as `(nil)`, so the outer list prints as `((nil) 7)`."
+          },
+          {
+            question: "What are the three parts stored inside a Lisp `Closure`?",
+            options: ["Name, type, value", "Parameter list, body expression, and captured environment", "Token, char, string", "Head, tail, global ref"],
+            correct: 1,
+            explanation: "`Closure (pars, body, bodyEnv)` stores parameters, body, and the lexical environment active when `lambda` was evaluated."
+          },
+          {
+            question: "When applying a Lisp `Closure`, in which environment are the argument expressions evaluated, and in which environment is the body evaluated?",
+            options: ["Both in `!global`", "Arguments in the caller's environment (`argsEnv`); body in the closure's saved environment extended with parameter bindings", "Arguments in the closure's environment; body in the caller's environment", "Both in an empty environment"],
+            correct: 1,
+            explanation: "Arguments are evaluated where the call happens (`argsEnv`), while the body runs in `bodyEnv` extended with the parameter bindings (lexical scoping)."
+          },
+          {
+            question: "Why can't `if` be an ordinary function that evaluates all of its operands before running?",
+            options: ["`if` takes no arguments", "Evaluating both branches eagerly would cause recursive functions like factorial to recurse infinitely", "`if` only works on strings", "It would return a bool instead of a thing"],
+            correct: 1,
+            explanation: "A special form receives raw unevaluated operands so `if` can evaluate the test first and then evaluate only one branch."
+          },
+          {
+            question: "What is the lookup order when `evaluating` encounters `Symbol name`?",
+            options: ["`!global` first, then local `env`", "Local `env` first, then `!global`, else raise unbound error", "Only local `env`", "Only `!global`"],
+            correct: 1,
+            explanation: "Local parameters shadow global definitions, so `lookup` searches `env` first and falls back to `!global`."
+          },
+          {
+            question: "What does `makeRelation \"<\" ( < )` do in the Lisp interpreter?",
+            options: ["Evaluates a Lisp list immediately", "Registers a Lisp primitive that evaluates two numbers, compares them with OCaml's `<`, and returns `t` or `nil`", "Defines a new OCaml operator", "Sorts a Lisp list"],
+            correct: 1,
+            explanation: "`makeRelation` is a higher-order helper that avoids repeating primitive boilerplate for `=`, `<`, `>`, etc., returning Lisp truth values (`t` or `nil`)."
+          }
+        ]
+      }
+    ];
+
+    // =========================================================================
+    // STATE & LOCALSTORAGE PERSISTENCE
+    // =========================================================================
+    const STORAGE_KEY = 'csci2041_study_state_v1';
+
+    function defaultState() {
+      return {
+        xp: 0,
+        streak: 1,
+        lastStudyDate: new Date().toISOString().slice(0, 10),
+        hearts: 5,
+        unlockedModules: [1],
+        completedModules: [],
+        quizScores: {},
+        mistakeLog: []
+      };
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return defaultState();
+        const parsed = JSON.parse(raw);
+        const state = Object.assign(defaultState(), parsed);
+        // Update streak based on date
+        const today = new Date().toISOString().slice(0, 10);
+        if (state.lastStudyDate !== today) {
+          const prev = new Date(state.lastStudyDate);
+          const curr = new Date(today);
+          const diffDays = Math.round((curr - prev) / 86400000);
+          if (diffDays === 1) state.streak += 1;
+          else if (diffDays > 1) state.streak = 1;
+          state.lastStudyDate = today;
+        }
+        return state;
+      } catch (e) {
+        return defaultState();
+      }
+    }
+
+    let state = loadState();
+    let activeModuleId = null;
+    let quizState = { idx: 0, selected: null, submitted: false, score: 0 };
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        // Ignore storage quota errors
+      }
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => el.classList.add('hidden'), 2400);
+    }
+
+    function copyText(text) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => showToast('Copied search query!')).catch(() => fallbackCopy(text));
+      } else {
+        fallbackCopy(text);
+      }
+    }
+
+    function fallbackCopy(text) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast('Copied search query!');
+      } catch (e) {
+        showToast('Could not copy');
+      }
+      document.body.removeChild(ta);
+    }
+
+    // =========================================================================
+    // RENDERING: STATS, SKILL TREE, VIDEO HUB, MISTAKE LOG
+    // =========================================================================
+    function renderStats() {
+      document.getElementById('stat-xp').textContent = state.xp;
+      document.getElementById('stat-streak').textContent = state.streak;
+      document.getElementById('stat-hearts').textContent = state.hearts;
+
+      const count = state.mistakeLog.length;
+      const bDesk = document.getElementById('mistake-badge-desktop');
+      const bMob = document.getElementById('mistake-badge-mobile');
+      [bDesk, bMob].forEach(b => {
+        if (!b) return;
+        b.textContent = count;
+        b.classList.toggle('hidden', count === 0);
+      });
+
+      const done = state.completedModules.length;
+      document.getElementById('overall-progress-label').textContent = `${done} / ${MODULES.length} Units`;
+      document.getElementById('overall-progress-bar').style.width = `${Math.round((done / MODULES.length) * 100)}%`;
+    }
+
+    function renderSkillTree() {
+      const container = document.getElementById('skill-tree-path');
+      const offsets = [0, 56, 84, 28, -56, -84, -24];
+      container.innerHTML = '';
+
+      MODULES.forEach((mod, i) => {
+        const isCompleted = state.completedModules.includes(mod.id);
+        const isUnlocked = state.unlockedModules.includes(mod.id) || isCompleted;
+        const score = state.quizScores[mod.id];
+        const offset = offsets[i % offsets.length];
+
+        const wrapper = document.createElement('div');
+        wrapper.className = 'relative flex flex-col items-center w-full mb-8 last:mb-0';
+        wrapper.style.transform = `translateX(${offset}px)`;
+
+        // Connecting curved SVG path to next node
+        if (i < MODULES.length - 1) {
+          const nextOffset = offsets[(i + 1) % offsets.length];
+          const dx = nextOffset - offset;
+          const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+          svg.setAttribute('class', 'absolute top-16 pointer-events-none');
+          svg.setAttribute('width', '220');
+          svg.setAttribute('height', '68');
+          svg.setAttribute('viewBox', '-110 0 220 68');
+          svg.style.zIndex = '0';
+          const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+          path.setAttribute('d', `M 0 0 C 0 34, ${dx} 34, ${dx} 68`);
+          path.setAttribute('fill', 'none');
+          path.setAttribute('stroke', isCompleted ? '#0ea5e9' : '#cbd5e1');
+          path.setAttribute('stroke-width', '5');
+          path.setAttribute('stroke-linecap', 'round');
+          path.setAttribute('stroke-dasharray', isCompleted ? 'none' : '8 8');
+          svg.appendChild(path);
+          wrapper.appendChild(svg);
+        }
+
+        // Node button
+        const btn = document.createElement('button');
+        btn.disabled = !isUnlocked;
+        let cls = 'node-btn relative z-10 w-20 h-20 rounded-full flex items-center justify-center transition border-4 ';
+        if (isCompleted) {
+          cls += 'completed bg-emerald-500 border-emerald-200 text-white node-shadow-completed hover:bg-emerald-600 cursor-pointer';
+        } else if (isUnlocked) {
+          cls += 'unlocked bg-brand-500 border-brand-200 text-white node-shadow-unlocked hover:bg-brand-600 cursor-pointer';
+        } else {
+          cls += 'bg-slate-200 border-slate-100 text-slate-400 node-shadow-locked cursor-not-allowed';
+        }
+        btn.className = cls;
+
+        // Inline geometric SVG icon
+        if (isCompleted) {
+          btn.innerHTML = `<svg class="w-9 h-9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>`;
+        } else if (isUnlocked) {
+          btn.innerHTML = `<span class="text-2xl font-extrabold">${mod.id}</span>`;
+        } else {
+          btn.innerHTML = `<svg class="w-8 h-8" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>`;
+        }
+
+        if (isUnlocked) {
+          btn.addEventListener('click', () => openModuleModal(mod.id));
+        }
+
+        // Label card
+        const label = document.createElement('div');
+        label.className = 'relative z-10 mt-3 text-center';
+        const scoreBadge = score !== undefined
+          ? `<span class="inline-block ml-1.5 text-[11px] font-bold px-2 py-0.5 rounded-full ${score >= 7 ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}">${score}/10</span>`
+          : '';
+        label.innerHTML = `
+          <div class="text-sm font-extrabold ${isUnlocked ? 'text-slate-900' : 'text-slate-400'}">
+            ${mod.id}. ${mod.shortTitle}${scoreBadge}
+          </div>
+          <div class="text-[11px] font-medium text-slate-500 max-w-[190px] leading-snug mt-0.5 hidden sm:block">${mod.subtitle}</div>
+        `;
+
+        wrapper.appendChild(btn);
+        wrapper.appendChild(label);
+        container.appendChild(wrapper);
+      });
+    }
+
+    function renderVideoHub() {
+      const pillsEl = document.getElementById('video-filter-pills');
+      const grid = document.getElementById('video-hub-grid');
+      if (!pillsEl || !grid) return;
+
+      // Build filter pills for All + each module that has videos
+      const moduleIds = [...new Set(VIDEO_HUB.map(v => v.moduleId))].sort((a, b) => a - b);
+      const pillDefs = [{ id: 'all', label: `All (${VIDEO_HUB.length})` }].concat(
+        moduleIds.map(id => {
+          const mod = MODULES.find(m => m.id === id);
+          const count = VIDEO_HUB.filter(v => v.moduleId === id).length;
+          return { id: String(id), label: `Mod ${id}: ${mod ? mod.shortTitle : ''} (${count})` };
+        })
+      );
+
+      pillsEl.innerHTML = pillDefs.map(p => {
+        const isActive = String(activeVideoFilter) === p.id;
+        const cls = isActive
+          ? 'bg-brand-600 text-white border-brand-600 shadow-sm'
+          : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-brand-50 hover:border-brand-300 hover:text-brand-700';
+        return `<button type="button" data-filter-id="${p.id}" class="video-filter-pill px-3 py-1.5 rounded-full text-xs font-bold border transition ${cls}">${p.label}</button>`;
+      }).join('');
+
+      pillsEl.querySelectorAll('.video-filter-pill').forEach(btn => {
+        btn.addEventListener('click', () => {
+          activeVideoFilter = btn.getAttribute('data-filter-id');
+          renderVideoHub();
+        });
+      });
+
+      const filtered = activeVideoFilter === 'all'
+        ? VIDEO_HUB
+        : VIDEO_HUB.filter(v => String(v.moduleId) === String(activeVideoFilter));
+
+      grid.innerHTML = '';
+      filtered.forEach(v => {
+        const card = document.createElement('div');
+        card.className = 'bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex flex-col justify-between gap-4 hover:border-brand-300 transition';
+        card.innerHTML = `
+          <div class="space-y-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="inline-flex items-center text-[11px] font-bold uppercase tracking-wider text-brand-700 bg-brand-50 border border-brand-200 px-2.5 py-0.5 rounded-full">${v.moduleLabel}</span>
+              <span class="inline-flex items-center gap-1 text-xs font-mono font-semibold text-slate-500">
+                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+                ${v.duration}
+              </span>
+            </div>
+            <h3 class="text-base font-extrabold text-slate-900 leading-snug">${v.title}</h3>
+            <div class="text-xs font-semibold text-slate-500 flex items-center gap-1.5">
+              <svg class="w-3.5 h-3.5 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
+              ${v.channel}
+            </div>
+            <p class="text-sm text-slate-600 bg-slate-50 border border-slate-100 rounded-xl px-3 py-2">
+              <strong class="text-slate-700">Covers:</strong> ${v.topic}
+            </p>
+          </div>
+          <a href="${v.url}" target="_blank" rel="noopener noreferrer" class="duo-btn w-full py-2.5 px-4 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-bold flex items-center justify-center gap-2 transition">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
+            Watch Video
+          </a>
+        `;
+        grid.appendChild(card);
+      });
+    }
+
+    function renderMistakeLog() {
+      const list = document.getElementById('mistake-log-list');
+      list.innerHTML = '';
+      if (state.mistakeLog.length === 0) {
+        list.innerHTML = `
+          <div class="bg-white rounded-2xl border border-slate-200 p-10 text-center">
+            <div class="w-12 h-12 mx-auto rounded-2xl bg-emerald-50 border border-emerald-200 flex items-center justify-center text-emerald-600 mb-3">
+              <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+            </div>
+            <div class="text-base font-bold text-slate-900">No mistakes logged yet</div>
+            <p class="text-sm text-slate-500 mt-1">Questions you miss in any quiz will automatically appear here for review.</p>
+          </div>
+        `;
+        return;
+      }
+
+      state.mistakeLog.forEach((m, idx) => {
+        const card = document.createElement('div');
+        card.className = 'bg-rose-50 border border-rose-300 rounded-2xl p-5 text-rose-900 space-y-2.5';
+        card.innerHTML = `
+          <div class="flex items-start justify-between gap-3">
+            <div>
+              <span class="text-[11px] font-bold uppercase tracking-wider bg-rose-100 text-rose-800 px-2 py-0.5 rounded-full">Module ${m.moduleId}: ${m.moduleTitle}</span>
+              <h4 class="text-sm sm:text-base font-bold text-rose-950 mt-2">${m.question}</h4>
+            </div>
+            <button data-remove-idx="${idx}" class="remove-mistake-btn p-1.5 rounded-lg hover:bg-rose-200/70 text-rose-700 transition shrink-0" title="Mark reviewed & remove">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+            </button>
+          </div>
+          <div class="text-xs sm:text-sm space-y-1">
+            <div><strong>Your answer:</strong> ${m.selectedText}</div>
+            <div><strong>Correct answer:</strong> ${m.correctText}</div>
+          </div>
+          <div class="text-xs sm:text-sm bg-white/80 border border-rose-200 rounded-xl p-3 text-slate-800">
+            <strong>Review:</strong> ${m.explanation}
+          </div>
+        `;
+        list.appendChild(card);
+      });
+
+      list.querySelectorAll('.remove-mistake-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const i = parseInt(btn.getAttribute('data-remove-idx'), 10);
+          state.mistakeLog.splice(i, 1);
+          saveState();
+          renderStats();
+          renderMistakeLog();
+        });
+      });
+    }
+
+    // =========================================================================
+    // MODULE MODAL: NOTES & QUIZ
+    // =========================================================================
+    function openModuleModal(moduleId) {
+      activeModuleId = moduleId;
+      const mod = MODULES.find(m => m.id === moduleId);
+      if (!mod) return;
+
+      document.getElementById('modal-module-badge').textContent = `Module ${mod.id} of ${MODULES.length}`;
+      document.getElementById('modal-module-title').textContent = mod.title;
+      document.getElementById('panel-notes').innerHTML = mod.notes + `
+        <div class="mt-6 pt-5 border-t border-slate-200 flex justify-end">
+          <button id="start-quiz-from-notes-btn" class="duo-btn px-5 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-bold flex items-center gap-2">
+            Start 10-Question Quiz
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>
+          </button>
+        </div>
+      `;
+
+      document.getElementById('start-quiz-from-notes-btn').addEventListener('click', () => switchModalTab('quiz'));
+
+      quizState = { idx: 0, selected: null, submitted: false, score: 0 };
+      switchModalTab('notes');
+      document.getElementById('module-modal').classList.remove('hidden');
+    }
+
+    function switchModalTab(tab) {
+      const notesBtn = document.getElementById('modal-tab-notes');
+      const quizBtn = document.getElementById('modal-tab-quiz');
+      const notesPanel = document.getElementById('panel-notes');
+      const quizPanel = document.getElementById('panel-quiz');
+
+      if (tab === 'notes') {
+        notesBtn.className = 'px-4 py-2 text-sm font-bold border-b-2 border-brand-600 text-brand-700 flex items-center gap-1.5 transition';
+        quizBtn.className = 'px-4 py-2 text-sm font-bold border-b-2 border-transparent text-slate-500 hover:text-slate-800 flex items-center gap-1.5 transition';
+        notesPanel.classList.remove('hidden');
+        quizPanel.classList.add('hidden');
+      } else {
+        quizBtn.className = 'px-4 py-2 text-sm font-bold border-b-2 border-brand-600 text-brand-700 flex items-center gap-1.5 transition';
+        notesBtn.className = 'px-4 py-2 text-sm font-bold border-b-2 border-transparent text-slate-500 hover:text-slate-800 flex items-center gap-1.5 transition';
+        quizPanel.classList.remove('hidden');
+        notesPanel.classList.add('hidden');
+        renderQuiz();
+      }
+    }
+
+    function renderQuiz() {
+      const mod = MODULES.find(m => m.id === activeModuleId);
+      const panel = document.getElementById('panel-quiz');
+      if (!mod) return;
+
+      // Quiz finished view
+      if (quizState.idx >= mod.questions.length) {
+        const passed = quizState.score >= 7;
+        panel.innerHTML = `
+          <div class="text-center py-6 space-y-4">
+            <div class="w-16 h-16 mx-auto rounded-2xl ${passed ? 'bg-emerald-100 text-emerald-600' : 'bg-amber-100 text-amber-600'} flex items-center justify-center">
+              ${passed
+                ? '<svg class="w-9 h-9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>'
+                : '<svg class="w-9 h-9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>'
+              }
+            </div>
+            <h3 class="text-2xl font-extrabold text-slate-900">Quiz Complete: ${quizState.score} / ${mod.questions.length}</h3>
+            <p class="text-sm text-slate-600 max-w-md mx-auto">
+              ${passed
+                ? 'Great job! You mastered this module and unlocked the next unit on the skill tree.'
+                : 'Score 7/10 or higher to unlock the next module. Review your Mistake Log and try again!'}
+            </p>
+            <div class="flex justify-center gap-3 pt-2">
+              <button id="retry-quiz-btn" class="px-5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-sm font-bold transition">Retake Quiz</button>
+              <button id="done-quiz-btn" class="duo-btn px-5 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-bold transition">Back to Skill Tree</button>
+            </div>
+          </div>
+        `;
+        document.getElementById('retry-quiz-btn').addEventListener('click', () => {
+          quizState = { idx: 0, selected: null, submitted: false, score: 0 };
+          renderQuiz();
+        });
+        document.getElementById('done-quiz-btn').addEventListener('click', () => {
+          document.getElementById('module-modal').classList.add('hidden');
+        });
+        return;
+      }
+
+      const q = mod.questions[quizState.idx];
+      const progressPct = Math.round(((quizState.idx + (quizState.submitted ? 1 : 0)) / mod.questions.length) * 100);
+
+      let optionsHtml = q.options.map((opt, idx) => {
+        const isSelected = quizState.selected !== null && parseInt(quizState.selected, 10) === idx;
+        const correctIdx = parseInt(q.correct, 10);
+        let optClass = 'quiz-option w-full text-left p-3.5 rounded-xl border-2 text-sm font-medium transition flex items-start gap-3 ';
+        if (quizState.submitted) {
+          if (idx === correctIdx) {
+            optClass += 'bg-emerald-50 border-emerald-400 text-emerald-950';
+          } else if (isSelected && idx !== correctIdx) {
+            optClass += 'bg-rose-50 border-rose-400 text-rose-950';
+          } else {
+            optClass += 'bg-slate-50 border-slate-200 text-slate-400';
+          }
+        } else {
+          optClass += isSelected
+            ? 'bg-brand-50 border-brand-500 text-brand-950 shadow-sm'
+            : 'bg-white border-slate-200 text-slate-800 hover:border-brand-300 hover:bg-slate-50';
+        }
+        return `
+          <button type="button" data-option-idx="${idx}" ${quizState.submitted ? 'disabled' : ''} class="${optClass}">
+            <span class="w-6 h-6 rounded-lg border border-current/25 flex items-center justify-center text-xs font-bold shrink-0">${String.fromCharCode(65 + idx)}</span>
+            <span class="leading-snug">${opt}</span>
+          </button>
+        `;
+      }).join('');
+
+      let feedbackHtml = '';
+      if (quizState.submitted) {
+        const selectedIdx = parseInt(quizState.selected, 10);
+        const correctIdx = parseInt(q.correct, 10);
+        if (selectedIdx === correctIdx) {
+          feedbackHtml = `
+            <div class="mt-4 p-4 rounded-xl border bg-emerald-50 border-emerald-300 text-emerald-900 space-y-1.5">
+              <div class="font-extrabold text-sm flex items-center gap-1.5">
+                <svg class="w-4 h-4 text-emerald-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                Correct! +10 XP
+              </div>
+              <p class="text-sm leading-relaxed">${q.explanation}</p>
+            </div>
+          `;
+        } else {
+          feedbackHtml = `
+            <div class="mt-4 p-4 rounded-xl border bg-rose-50 border-rose-300 text-rose-900 space-y-1.5">
+              <div class="font-extrabold text-sm flex items-center gap-1.5">
+                <svg class="w-4 h-4 text-rose-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
+                Incorrect — 1 Heart Lost
+              </div>
+              <p class="text-sm"><strong>You selected:</strong> ${q.options[selectedIdx]}</p>
+              <p class="text-sm"><strong>Correct answer:</strong> ${q.options[correctIdx]}</p>
+              <p class="text-sm leading-relaxed pt-1 border-t border-rose-200/80"><strong>Review:</strong> ${q.explanation}</p>
+            </div>
+          `;
+        }
+      }
+
+      panel.innerHTML = `
+        <div class="space-y-4">
+          <div class="flex items-center justify-between text-xs font-bold text-slate-600">
+            <span>Question ${quizState.idx + 1} of ${mod.questions.length}</span>
+            <span>Score: ${quizState.score}</span>
+          </div>
+          <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden border border-slate-200">
+            <div class="h-full bg-brand-500 rounded-full transition-all duration-300" style="width: ${progressPct}%;"></div>
+          </div>
+          <h3 class="text-base sm:text-lg font-bold text-slate-900 leading-snug pt-1">${q.question}</h3>
+          <div class="space-y-2.5">${optionsHtml}</div>
+          ${feedbackHtml}
+          <div class="pt-3 flex justify-end gap-2">
+            ${!quizState.submitted
+              ? `<button id="submit-answer-btn" ${quizState.selected === null ? 'disabled' : ''} class="duo-btn px-5 py-2.5 rounded-xl text-sm font-bold transition ${quizState.selected === null ? 'bg-slate-200 text-slate-400 cursor-not-allowed' : 'bg-brand-600 hover:bg-brand-700 text-white'}">Check Answer</button>`
+              : `<button id="next-question-btn" class="duo-btn px-5 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-bold transition">${quizState.idx + 1 >= mod.questions.length ? 'Finish Quiz' : 'Next Question'}</button>`
+            }
+          </div>
+        </div>
+      `;
+
+      panel.querySelectorAll('.quiz-option').forEach(btn => {
+        btn.addEventListener('click', () => {
+          quizState.selected = parseInt(btn.getAttribute('data-option-idx'), 10);
+          renderQuiz();
+        });
+      });
+
+      const submitBtn = document.getElementById('submit-answer-btn');
+      if (submitBtn) {
+        submitBtn.addEventListener('click', () => handleSubmitAnswer(mod, q));
+      }
+
+      const nextBtn = document.getElementById('next-question-btn');
+      if (nextBtn) {
+        nextBtn.addEventListener('click', () => {
+          quizState.idx += 1;
+          quizState.selected = null;
+          quizState.submitted = false;
+          if (quizState.idx >= mod.questions.length) {
+            finalizeQuiz(mod);
+          }
+          renderQuiz();
+        });
+      }
+    }
+
+    function handleSubmitAnswer(mod, q) {
+      if (quizState.selected === null) return;
+      if (state.hearts <= 0) {
+        document.getElementById('hearts-modal-count').textContent = state.hearts;
+        document.getElementById('hearts-modal').classList.remove('hidden');
+        return;
+      }
+
+      const selectedIdx = parseInt(quizState.selected, 10);
+      const correctIdx = parseInt(q.correct, 10);
+      quizState.submitted = true;
+
+      if (selectedIdx === correctIdx) {
+        quizState.score += 1;
+        state.xp += 10;
+      } else {
+        state.hearts = Math.max(0, state.hearts - 1);
+        const alreadyLogged = state.mistakeLog.some(m => m.moduleId === mod.id && m.question === q.question);
+        if (!alreadyLogged) {
+          state.mistakeLog.unshift({
+            moduleId: mod.id,
+            moduleTitle: mod.shortTitle,
+            question: q.question,
+            selectedText: q.options[selectedIdx],
+            correctText: q.options[correctIdx],
+            explanation: q.explanation
+          });
+        }
+      }
+
+      saveState();
+      renderStats();
+      renderQuiz();
+    }
+
+    function finalizeQuiz(mod) {
+      const prevBest = state.quizScores[mod.id] ?? -1;
+      if (quizState.score > prevBest) {
+        state.quizScores[mod.id] = quizState.score;
+      }
+      if (quizState.score >= 7) {
+        if (!state.completedModules.includes(mod.id)) {
+          state.completedModules.push(mod.id);
+          state.xp += 50;
+          showToast(`Module ${mod.id} mastered! +50 XP bonus`);
+        }
+        const nextId = mod.id + 1;
+        if (nextId <= MODULES.length && !state.unlockedModules.includes(nextId)) {
+          state.unlockedModules.push(nextId);
+        }
+      }
+      saveState();
+      renderStats();
+      renderSkillTree();
+      renderMistakeLog();
+    }
+
+    // =========================================================================
+    // NAVIGATION & GLOBAL EVENTS
+    // =========================================================================
+    function switchMainTab(tab) {
+      ['tree', 'videos', 'mistakes'].forEach(t => {
+        document.getElementById(`view-${t}`).classList.toggle('hidden', t !== tab);
+      });
+      document.querySelectorAll('.nav-tab').forEach(btn => {
+        const isActive = btn.getAttribute('data-tab') === tab;
+        if (isActive) {
+          btn.classList.add('bg-white', 'text-brand-700', 'shadow-sm');
+          btn.classList.remove('text-slate-600');
+        } else {
+          btn.classList.remove('bg-white', 'text-brand-700', 'shadow-sm');
+          btn.classList.add('text-slate-600');
+        }
+      });
+      if (tab === 'mistakes') renderMistakeLog();
+    }
+
+    document.querySelectorAll('.nav-tab').forEach(btn => {
+      btn.addEventListener('click', () => switchMainTab(btn.getAttribute('data-tab')));
+    });
+
+    document.getElementById('close-modal-btn').addEventListener('click', () => {
+      document.getElementById('module-modal').classList.add('hidden');
+    });
+    document.getElementById('modal-tab-notes').addEventListener('click', () => switchModalTab('notes'));
+    document.getElementById('modal-tab-quiz').addEventListener('click', () => switchModalTab('quiz'));
+
+    document.getElementById('hearts-btn').addEventListener('click', () => {
+      document.getElementById('hearts-modal-count').textContent = state.hearts;
+      document.getElementById('hearts-modal').classList.remove('hidden');
+    });
+    document.getElementById('hearts-close-btn').addEventListener('click', () => {
+      document.getElementById('hearts-modal').classList.add('hidden');
+    });
+    document.getElementById('hearts-refill-btn').addEventListener('click', () => {
+      state.hearts = 5;
+      saveState();
+      renderStats();
+      document.getElementById('hearts-modal').classList.add('hidden');
+      showToast('Hearts refilled to 5/5!');
+    });
+
+    document.getElementById('reset-btn').addEventListener('click', () => {
+      document.getElementById('reset-modal').classList.remove('hidden');
+    });
+    document.getElementById('reset-cancel-btn').addEventListener('click', () => {
+      document.getElementById('reset-modal').classList.add('hidden');
+    });
+    document.getElementById('reset-confirm-btn').addEventListener('click', () => {
+      state = defaultState();
+      saveState();
+      renderStats();
+      renderSkillTree();
+      renderMistakeLog();
+      document.getElementById('reset-modal').classList.add('hidden');
+      showToast('Progress reset.');
+    });
+
+    document.getElementById('clear-mistakes-btn').addEventListener('click', () => {
+      state.mistakeLog = [];
+      saveState();
+      renderStats();
+      renderMistakeLog();
+      showToast('Mistake log cleared.');
+    });
+
+    // Close modals on backdrop click
+    ['module-modal', 'hearts-modal', 'reset-modal'].forEach(id => {
+      const el = document.getElementById(id);
+      el.addEventListener('click', e => {
+        if (e.target === el) el.classList.add('hidden');
+      });
+    });
+
+    // Initialize app
+    renderStats();
+    renderSkillTree();
+    renderVideoHub();
+    renderMistakeLog();
+  </script>
+</body>
+</html>
